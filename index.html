@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diligencias">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Diligencias</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#f2f2f2;font:16px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-top:env(safe-area-inset-top)}
+#upd{display:none;background:#ff8a00;color:#000;padding:8px 12px;font-weight:700;align-items:center;gap:10px}
+#upd button{margin-left:auto;background:#000;color:#ff8a00;border-color:#000}
+#top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #222}
+#top h1{font-size:18px;margin:0;flex:1;letter-spacing:.5px}
+#top h1 b{color:#ff8a00}
+button{font:inherit;color:inherit;background:#1b1b1b;border:1px solid #333;border-radius:10px;padding:8px 12px;cursor:pointer}
+button:active{background:#2a2a2a}
+button.pri{background:#ff8a00;color:#000;border-color:#ff8a00;font-weight:700}
+button.dng{color:#ff6b5e;border-color:#5a2a25}
+button.sm{padding:6px 10px;font-size:14px}
+input[type=text]{font:inherit;color:#f2f2f2;background:#111;border:1px solid #333;border-radius:10px;padding:9px 10px;width:100%}
+.scr{display:none;flex:1;min-height:0;flex-direction:column}
+.scr.on{display:flex}
+
+/* lista */
+#list{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.it{background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center}
+.it .tx{flex:1;min-width:0}
+.it .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .s{font-size:12px;color:#999;margin-top:2px}
+.empty{color:#888;text-align:center;margin:40px 20px}
+#listBar{padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #222;display:flex;gap:8px}
+#listBar button{flex:1}#listBar #btnTpl{flex:none}
+
+/* editor */
+#tools{display:flex;gap:6px;padding:6px 8px;overflow-x:auto;border-bottom:1px solid #222;flex:none;-webkit-overflow-scrolling:touch}
+#tools button{flex:none;min-width:40px;padding:7px 10px}
+#tools .sep{flex:none;width:1px;background:#333;margin:2px 2px}
+#titleRow{padding:8px 12px 0;flex:none}
+#sheetWrap{flex:1;overflow:auto;background:#1a1a1a;padding:12px 8px;-webkit-overflow-scrolling:touch}
+#sheet{background:#fff;color:#000;max-width:794px;min-height:100%;margin:0 auto;padding:28px 24px;border-radius:2px;outline:none;font-family:"Times New Roman",Times,serif;font-size:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;-webkit-user-select:text;user-select:text}
+#sheet p,#sheet div{margin:0}
+#sheet ul,#sheet ol{margin:0;padding-left:26px;white-space:normal}
+#edBar{padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #222;display:flex;gap:8px;flex:none}
+#edBar button{flex:1}
+#status{font-size:12px;color:#888;text-align:center;padding:2px 0;flex:none}
+
+/* hoja de envío */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:10}
+#modal.on{display:flex}
+#box{background:#161616;border:1px solid #333;border-radius:16px 16px 0 0;width:100%;max-width:520px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:flex-end;justify-content:center;z-index:12}
+.mod.on{display:flex}
+.bx{background:#161616;border:1px solid #333;border-radius:16px 16px 0 0;width:100%;max-width:520px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.bx h2{margin:0;font-size:17px}.bx p{margin:0;color:#aaa;font-size:13px}.bx button{padding:12px}
+#pvPage{width:100%;aspect-ratio:210/297;background:#fff center/100% 100% no-repeat;color:#000;font-family:"Times New Roman",Times,serif;container-type:inline-size;overflow:hidden;white-space:pre-wrap;line-height:1.5}
+#pvPage ul,#pvPage ol{margin:0;padding-left:1.5em;white-space:normal}
+#pvPage p,#pvPage div{margin:0}
+#box h2{margin:0 0 4px;font-size:17px}
+#box p{margin:0;color:#aaa;font-size:13px}
+#box button{padding:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="upd"><span>Hay una versión nueva</span><button id="updBtn">Actualizar</button></div>
+
+  <!-- LISTA -->
+  <section class="scr on" id="sList">
+    <div id="top"><h1>Dili<b>gencias</b></h1></div>
+    <div id="list"></div>
+    <div id="listBar"><button id="btnTpl">⚙ Plantilla</button><button class="pri" id="btnNew">＋ Nueva diligencia</button></div>
+  </section>
+
+  <!-- EDITOR -->
+  <section class="scr" id="sEdit">
+    <div id="top2" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #222">
+      <button class="sm" id="btnBack">‹ Lista</button>
+      <div style="flex:1"></div>
+      <button class="sm dng" id="btnDel">Borrar</button>
+    </div>
+    <div id="tools">
+      <button data-c="undo">↶</button><button data-c="redo">↷</button><span class="sep"></span>
+      <button data-c="bold"><b>N</b></button><button data-c="italic"><i>K</i></button><button data-c="underline"><u>S</u></button><span class="sep"></span>
+      <button data-c="justifyLeft">⯇</button><button data-c="justifyCenter">≡</button><button data-c="justifyFull">☰</button><span class="sep"></span>
+      <button data-c="insertUnorderedList">•</button><button data-c="insertOrderedList">1.</button><span class="sep"></span>
+      <button id="fMinus">A−</button><button id="fPlus">A+</button><span class="sep"></span>
+      <button id="btnFecha">📅 Fecha</button>
+    </div>
+    <div id="titleRow"><input type="text" id="title" placeholder="Título (solo para reconocerla en la lista)" maxlength="80"></div>
+    <div id="sheetWrap"><div id="sheet" contenteditable="true" spellcheck="true" lang="es" autocapitalize="sentences"></div></div>
+    <div id="status">Guardado en este móvil</div>
+    <div id="edBar"><button id="btnPrev">👁 Vista</button><button id="btnPrint">🖨 PDF</button><button class="pri" id="btnSend">✉ Enviar</button></div>
+  </section>
+</div>
+
+<div id="modal"><div id="box">
+  <h2>Enviar diligencia</h2>
+  <p>Se genera un archivo Word con el texto. Elige el correo desde el menú de compartir.</p>
+  <button class="pri" id="sShare">✉ Compartir archivo (Word)</button>
+  <button id="sMail">Correo con el texto pegado</button>
+  <button id="sDl">Descargar archivo</button>
+  <button id="sCancel">Cancelar</button>
+</div></div>
+
+<div id="mTpl" class="mod"><div class="bx">
+  <h2>Plantilla de página</h2>
+  <p>Carga una imagen (PNG o JPG) de la hoja completa A4, con escudo y cabecera. Se guarda solo en este móvil; no se sube a ningún sitio.</p>
+  <div id="tplInfo" style="color:#ff8a00;font-size:13px"></div>
+  <input type="file" id="tplFile" accept="image/*" style="display:none">
+  <button class="pri" id="tplLoad">Cargar imagen de plantilla</button>
+  <label style="font-size:12px;color:#aaa">Márgenes del texto (mm): arriba / abajo / izquierda / derecha</label>
+  <div style="display:flex;gap:6px"><input type="text" inputmode="numeric" id="mT"><input type="text" inputmode="numeric" id="mB"><input type="text" inputmode="numeric" id="mL"><input type="text" inputmode="numeric" id="mR"></div>
+  <button id="tplDel" class="dng">Quitar plantilla</button>
+  <button id="tplOk">Cerrar</button>
+</div></div>
+<div id="mPrev" class="mod"><div class="bx" style="max-width:none;height:92%;padding:8px">
+  <div style="display:flex;gap:8px"><button id="pvClose" style="flex:1">Cerrar vista</button></div>
+  <div id="pvWrap" style="flex:1;overflow:auto;background:#222"><div id="pvPage"></div></div>
+</div></div>
+<script>
+const VERSION='1.0.1';
+const KEY='dil_docs',KEYLAST='dil_last';
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+
+/* ---------- almacenamiento local ---------- */
+let docs=[];
+function load(){try{docs=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){docs=[]}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(docs));return true}catch(e){$('#status').textContent='⚠ No se pudo guardar (almacenamiento lleno)';return false}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let cur=null;
+
+function fmt(ts){const d=new Date(ts);return d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
+function plain(html){const d=document.createElement('div');d.innerHTML=html.replace(/<\/(div|p|li)>/gi,'$&\n').replace(/<br\s*\/?>/gi,'\n');return (d.textContent||'').replace(/\n{3,}/g,'\n\n').trim()}
+
+/* ---------- lista ---------- */
+function renderList(){
+  const L=$('#list');L.innerHTML='';
+  const arr=[...docs].sort((a,b)=>b.upd-a.upd);
+  if(!arr.length){L.innerHTML='<div class="empty">No hay diligencias guardadas.<br>Pulsa “Nueva diligencia” para empezar.</div>';return}
+  arr.forEach(d=>{
+    const e=document.createElement('div');e.className='it';
+    const txt=plain(d.html);
+    e.innerHTML='<div class="tx"><div class="t"></div><div class="s"></div></div><button class="sm">Abrir</button>';
+    e.querySelector('.t').textContent=d.title||txt.split('\n')[0].slice(0,60)||'(sin título)';
+    e.querySelector('.s').textContent=fmt(d.upd)+' · '+txt.length+' caracteres';
+    e.onclick=()=>openDoc(d.id);
+    L.appendChild(e);
+  });
+}
+function show(id){$$('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
+
+/* ---------- editor ---------- */
+let fsize=14,saveT=null;
+function applySize(){$('#sheet').style.fontSize=fsize+'px'}
+function openDoc(id){
+  cur=docs.find(d=>d.id===id);if(!cur)return;
+  $('#title').value=cur.title||'';$('#sheet').innerHTML=cur.html||'';
+  fsize=cur.fs||14;applySize();show('sEdit');
+  try{localStorage.setItem(KEYLAST,id)}catch(e){}
+  $('#status').textContent='Guardado en este móvil';
+}
+function newDoc(){
+  const d={id:uid(),title:'',html:'',fs:14,upd:Date.now()};
+  docs.push(d);persist();openDoc(d.id);$('#sheet').focus();
+}
+function saveNow(){
+  if(!cur)return;
+  cur.title=$('#title').value.trim();cur.html=$('#sheet').innerHTML;cur.fs=fsize;cur.upd=Date.now();
+  if(persist())$('#status').textContent='Guardado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · solo en este móvil';
+}
+function queueSave(){$('#status').textContent='Guardando…';clearTimeout(saveT);saveT=setTimeout(saveNow,500)}
+function closeDoc(){
+  if(cur){clearTimeout(saveT);saveNow();
+    if(!cur.title&&!plain(cur.html)){docs=docs.filter(d=>d.id!==cur.id);persist()} // no guarda vacías
+  }
+  cur=null;try{localStorage.removeItem(KEYLAST)}catch(e){}
+  renderList();show('sList');
+}
+function delDoc(ask=true){
+  if(!cur)return;
+  if(ask&&!confirm('¿Borrar esta diligencia de este móvil? No se puede recuperar.'))return;
+  docs=docs.filter(d=>d.id!==cur.id);persist();cur=null;
+  try{localStorage.removeItem(KEYLAST)}catch(e){}
+  renderList();show('sList');
+}
+
+$('#sheet').addEventListener('input',queueSave);
+$('#title').addEventListener('input',queueSave);
+// pegar siempre como texto plano (evita arrastrar formatos raros)
+$('#sheet').addEventListener('paste',e=>{
+  e.preventDefault();
+  const t=(e.clipboardData||window.clipboardData).getData('text/plain');
+  document.execCommand('insertText',false,t);
+});
+$$('#tools [data-c]').forEach(b=>{
+  b.addEventListener('mousedown',e=>e.preventDefault());
+  b.addEventListener('click',()=>{$('#sheet').focus();document.execCommand(b.dataset.c,false,null);queueSave()});
+});
+[['#fMinus',-1],['#fPlus',1]].forEach(([s,d])=>{
+  $(s).addEventListener('mousedown',e=>e.preventDefault());
+  $(s).onclick=()=>{fsize=Math.min(22,Math.max(10,fsize+d));applySize();queueSave()};
+});
+$('#btnFecha').addEventListener('mousedown',e=>e.preventDefault());
+$('#btnFecha').onclick=()=>{
+  const n=new Date();
+  const t=n.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})+', a las '+n.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' horas';
+  $('#sheet').focus();document.execCommand('insertText',false,t);queueSave();
+};
+$('#btnNew').onclick=newDoc;
+$('#btnBack').onclick=closeDoc;
+$('#btnDel').onclick=()=>delDoc(true);
+
+/* ---------- salida: Word / correo / imprimir ---------- */
+// PLANTILLA: más adelante se sustituirán estas funciones para insertar el texto en la plantilla oficial.
+function wordHTML(){
+  const body=$('#sheet').innerHTML;
+  return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Diligencia</title>'+
+  '<style>@page{size:21cm 29.7cm;margin:2.5cm}body{font-family:"Times New Roman",serif;font-size:'+Math.round(fsize*0.857)+'pt;line-height:1.5}p,div{margin:0}</style></head><body>'+body+'</body></html>';
+}
+function fileName(){
+  const t=($('#title').value||'Diligencia').replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'Diligencia';
+  return t.slice(0,50)+'.doc';
+}
+function makeFile(){return new File(['\ufeff'+wordHTML()],fileName(),{type:'application/msword'})}
+function openSend(){saveNow();if(!plain($('#sheet').innerHTML)){alert('La diligencia está vacía.');return}$('#modal').classList.add('on')}
+function closeSend(){$('#modal').classList.remove('on')}
+function afterSend(){
+  closeSend();
+  setTimeout(()=>{if(confirm('¿Borrar esta diligencia de este móvil ahora que la has enviado?'))delDoc(false)},600);
+}
+$('#btnSend').onclick=openSend;
+$('#sCancel').onclick=closeSend;
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeSend()});
+$('#sShare').onclick=async()=>{
+  const f=makeFile();
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name.replace(/\.doc$/,'')});afterSend();return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  download(f);alert('Este móvil no permite compartir archivos desde la app. Se ha descargado el archivo: adjúntalo a un correo.');afterSend();
+};
+function download(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+$('#sDl').onclick=()=>{download(makeFile());afterSend()};
+$('#sMail').onclick=()=>{
+  const txt=plain($('#sheet').innerHTML);
+  const subj=$('#title').value.trim()||'Diligencia';
+  if(txt.length>1800&&!confirm('El texto es largo y algunas apps de correo lo cortan. ¿Continuar? (mejor usa “Compartir archivo”)'))return;
+  location.href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(txt);
+  afterSend();
+};
+$('#btnPrint').onclick=()=>{
+  saveNow();readM();
+  const w=window.open('','_blank');
+  if(!w){alert('El navegador ha bloqueado la ventana de impresión.');return}
+  const pt=Math.round(fsize*0.857);
+  const bg=tplImg?'<div class="bg"></div>':'';
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Diligencia</title><style>'+
+   '@page{size:A4;margin:'+tplM.t+'mm '+tplM.r+'mm '+tplM.b+'mm '+tplM.l+'mm}'+
+   'html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+   'body{font-family:"Times New Roman",serif;font-size:'+pt+'pt;line-height:1.5;white-space:pre-wrap}div,p{margin:0}ul,ol{white-space:normal}'+
+   '.bg{position:fixed;z-index:-1;left:-'+tplM.l+'mm;top:-'+tplM.t+'mm;width:210mm;height:297mm;background:url('+(tplImg||'')+') 0 0/210mm 297mm no-repeat}'+
+   '</style></head><body>'+bg+$('#sheet').innerHTML+'</body></html>');
+  w.document.close();w.focus();setTimeout(()=>w.print(),400);
+};
+
+/* ---------- plantilla (solo en este dispositivo) ---------- */
+const TK='dil_tpl_m';
+let tplImg=null,tplM={t:25,b:25,l:25,r:25};
+try{Object.assign(tplM,JSON.parse(localStorage.getItem(TK)||'{}'))}catch(e){}
+const idb={
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('dil',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async get(k){const d=await this.open();return new Promise(res=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})},
+  async set(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
+  async del(k){const d=await this.open();return new Promise(res=>{const t=d.transaction('k','readwrite');t.objectStore('k').delete(k);t.oncomplete=res;t.onerror=res})}
+};
+function tplInfo(){$('#tplInfo').textContent=tplImg?'✓ Plantilla cargada en este móvil':'Sin plantilla cargada'}
+function readM(){['T','B','L','R'].forEach(k=>{const v=parseFloat($('#m'+k).value.replace(',','.'));if(!isNaN(v))tplM[k.toLowerCase()]=Math.max(0,Math.min(80,v))});try{localStorage.setItem(TK,JSON.stringify(tplM))}catch(e){}}
+function fillM(){['T','B','L','R'].forEach(k=>$('#m'+k).value=tplM[k.toLowerCase()])}
+$('#btnTpl').onclick=()=>{fillM();tplInfo();$('#mTpl').classList.add('on')};
+$('#tplOk').onclick=()=>{readM();$('#mTpl').classList.remove('on')};
+$('#tplLoad').onclick=()=>$('#tplFile').click();
+$('#tplFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=async()=>{tplImg=r.result;try{await idb.set('tpl',tplImg)}catch(x){alert('No se pudo guardar la plantilla en este móvil.')}tplInfo()};
+  r.readAsDataURL(f);e.target.value='';
+};
+$('#tplDel').onclick=async()=>{if(!confirm('¿Quitar la plantilla de este móvil?'))return;tplImg=null;await idb.del('tpl');tplInfo()};
+function pageHTML(){return $('#sheet').innerHTML}
+$('#btnPrev').onclick=()=>{
+  readM();const pg=$('#pvPage');
+  pg.style.backgroundImage=tplImg?'url('+tplImg+')':'none';
+  pg.style.padding=(tplM.t/297*100*1.414)+'cqw '+(tplM.r/210*100)+'cqw '+(tplM.b/297*100*1.414)+'cqw '+(tplM.l/210*100)+'cqw';
+  pg.style.fontSize=(fsize*0.857/595*100)+'cqw';
+  pg.innerHTML=pageHTML();$('#mPrev').classList.add('on');
+};
+$('#pvClose').onclick=()=>$('#mPrev').classList.remove('on');
+
+/* ---------- arranque + actualizaciones ---------- */
+function setupSW(){
+  if(!('serviceWorker' in navigator)||location.protocol==='file:')return;
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    const ask=w=>{$('#upd').style.display='flex';$('#updBtn').onclick=()=>w.postMessage('skip')};
+    if(reg.waiting&&navigator.serviceWorker.controller)ask(reg.waiting);
+    reg.addEventListener('updatefound',()=>{
+      const w=reg.installing;
+      w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)ask(w)});
+    });
+    setInterval(()=>reg.update().catch(()=>{}),60*60*1000);
+    reg.update().catch(()=>{});
+  }).catch(()=>{});
+  let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;location.reload()});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur){clearTimeout(saveT);saveNow()}});
+window.addEventListener('pagehide',()=>{if(cur){clearTimeout(saveT);saveNow()}});
+load();renderList();idb.get('tpl').then(v=>{tplImg=v}).catch(()=>{});
+try{const l=localStorage.getItem(KEYLAST);if(l&&docs.some(d=>d.id===l))openDoc(l)}catch(e){}
+setupSW();
+</script>
+</body>
+</html>
