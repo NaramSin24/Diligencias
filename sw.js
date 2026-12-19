@@ -1,5 +1,5 @@
 // Diligencias · service worker. Cambia VERSION en cada actualización para avisar a los usuarios.
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 const CACHE = 'diligencias-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 

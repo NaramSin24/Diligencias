@@ -45,7 +45,7 @@ input[type=text]{font:inherit;color:#f2f2f2;background:#111;border:1px solid #33
 #tools.on{display:grid}
 #tools button{min-height:44px;padding:6px 0;text-align:center}
 #tools .sep{display:none}
-body.kb #titleRow,body.kb #status{display:none}
+body.kb #titleRow,body.kb #status,body.kb #tipoBadge{display:none}
 #titleRow{padding:6px 12px 0;flex:none}
 #sheetWrap{flex:1;min-height:0;overflow:auto;background:#1a1a1a;padding:8px;-webkit-overflow-scrolling:touch}
 #sheet{background:#fff;color:#000;max-width:794px;min-height:100%;margin:0 auto;padding:20px 18px;border-radius:4px;outline:none;font-family:"Times New Roman",Times,serif;font-size:16px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;-webkit-user-select:text;user-select:text}
@@ -54,7 +54,7 @@ body.kb #titleRow,body.kb #status{display:none}
 #sheet div{margin:0}
 #sheet ul,#sheet ol{margin:0;padding-left:26px;white-space:normal}
 #edBar{align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #222;display:flex;gap:8px;flex:none}
-#edBar button{flex:1;padding:14px 0;font-size:16px}#edBar .pri{flex:1.4}#edBar #btnMic{flex:none;width:60px;height:60px;border-radius:50%;padding:0;font-size:26px;background:#ff8a00;border-color:#ff8a00;color:#000;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#edBar button{flex:1;padding:14px 0;font-size:16px}#edBar .pri{flex:1.4}#edBar #btnMicX{flex:none;width:60px;height:60px;border-radius:50%;padding:0;font-size:26px;background:#ff8a00;border-color:#ff8a00;color:#000;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #status{font-size:12px;color:#888;text-align:center;padding:2px 0;flex:none}
 
 /* hoja de envío */
@@ -100,10 +100,11 @@ body.kb #titleRow,body.kb #status{display:none}
       <button data-c="insertUnorderedList">•</button><button data-c="insertOrderedList">1.</button><button id="btnAl">☰</button>
       <button data-c="undo">↶</button><button data-c="redo">↷</button><button id="fMinus">A−</button><button id="fPlus">A+</button><button data-c="justifyFull">☰</button><button data-c="removeFormat">Tx</button>
     </div>
+    <div id="tipoBadge" style="padding:6px 12px 0;color:#ff8a00;font-size:13px;font-weight:700;flex:none"></div>
     <div id="titleRow"><input type="text" id="title" placeholder="Título (solo para reconocerla en la lista)" maxlength="80"></div>
     <div id="sheetWrap"><div id="sheet" contenteditable="true" spellcheck="true" lang="es" autocapitalize="sentences"></div></div>
     <div id="status">Guardado en este móvil</div>
-    <div id="edBar"><button id="btnPrev">👁 Vista</button><button class="pri" id="btnSend">✉ Enviar</button><button id="btnMic" aria-label="Dictar">🎤</button></div>
+    <div id="edBar"><button id="btnPrev">👁 Vista</button><button class="pri" id="btnSend">✉ Enviar</button></div>
   </section>
 </div>
 
@@ -116,9 +117,16 @@ body.kb #titleRow,body.kb #status{display:none}
   <button id="sCancel">Cancelar</button>
 </div></div>
 
+<div id="mNew" class="mod"><div class="bx">
+  <h2>Nueva diligencia</h2>
+  <button class="pri" id="nvPrev" style="min-height:56px">📝 Diligencia de prevención</button>
+  <button class="pri" id="nvVial" style="min-height:56px">🚗 Diligencia de prevención por siniestro vial</button>
+  <button id="nvCancel">Cancelar</button>
+</div></div>
 <div id="mTpl" class="mod"><div class="bx">
-  <h2>Plantilla de página</h2>
+  <h2>Plantillas de página</h2>
   <p>Carga una imagen (PNG o JPG) de la hoja completa A4, con escudo y cabecera. Se guarda solo en este móvil; no se sube a ningún sitio.</p>
+  <div style="display:flex;gap:6px"><button id="tpP" style="flex:1">Prevención</button><button id="tpV" style="flex:1">Siniestro vial</button></div>
   <div id="tplInfo" style="color:#ff8a00;font-size:13px"></div>
   <input type="file" id="tplFile" accept="image/*" style="display:none">
   <button class="pri" id="tplLoad">Cargar imagen de plantilla</button>
@@ -132,7 +140,7 @@ body.kb #titleRow,body.kb #status{display:none}
   <div id="pvWrap" style="flex:1;overflow:auto;background:#222"><div id="pvPage"></div></div>
 </div></div>
 <script>
-const VERSION='1.0.4';
+const VERSION='1.0.5';
 const KEY='dil_docs',KEYLAST='dil_last';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -157,7 +165,7 @@ function renderList(){
     const txt=plain(d.html);
     e.innerHTML='<div class="tx"><div class="t"></div><div class="s"></div></div><button class="sm">Abrir</button>';
     e.querySelector('.t').textContent=d.title||txt.split('\n')[0].slice(0,60)||'(sin título)';
-    e.querySelector('.s').textContent=fmt(d.upd)+' · '+txt.length+' caracteres';
+    e.querySelector('.s').textContent=(d.tipo==='vial'?'Siniestro vial · ':'Prevención · ')+fmt(d.upd);
     e.onclick=()=>openDoc(d.id);
     L.appendChild(e);
   });
@@ -168,14 +176,14 @@ function show(id){$$('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
 let fsize=16,saveT=null;
 function applySize(){$('#sheet').style.fontSize=fsize+'px'}
 function openDoc(id){
-  cur=docs.find(d=>d.id===id);if(!cur)return;
+  cur=docs.find(d=>d.id===id);if(!cur)return;if(!cur.tipo)cur.tipo='prev';$('#tipoBadge').textContent=TIPOS[cur.tipo];
   $('#title').value=cur.title||'';$('#sheet').innerHTML=cur.html||'<p><br></p>';
   fsize=cur.fs||16;applySize();show('sEdit');
   try{localStorage.setItem(KEYLAST,id)}catch(e){}
   $('#status').textContent='Guardado en este móvil';
 }
-function newDoc(){
-  const d={id:uid(),title:'',html:'<p><br></p>',fs:16,upd:Date.now()};
+function newDoc(tipo){
+  const d={id:uid(),tipo:tipo||'prev',title:'',html:'<p><br></p>',fs:16,upd:Date.now()};
   docs.push(d);persist();openDoc(d.id);$('#sheet').focus();
 }
 function saveNow(){
@@ -221,7 +229,10 @@ $('#btnFecha').onclick=()=>{
   const t=n.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})+', a las '+n.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' horas';
   $('#sheet').focus();document.execCommand('insertText',false,t);queueSave();
 };
-$('#btnNew').onclick=newDoc;
+$('#btnNew').onclick=()=>$('#mNew').classList.add('on');
+$('#nvCancel').onclick=()=>$('#mNew').classList.remove('on');
+$('#nvPrev').onclick=()=>{$('#mNew').classList.remove('on');newDoc('prev')};
+$('#nvVial').onclick=()=>{$('#mNew').classList.remove('on');newDoc('vial')};
 $('#btnAa').onclick=()=>$('#tools').classList.toggle('on');
 let alI=3;const ALS=['justifyLeft','justifyCenter','justifyRight','justifyFull'],ALT=['⯇','≡','⯈','☰'];
 $('#btnAl').addEventListener('mousedown',e=>e.preventDefault());
@@ -243,7 +254,6 @@ function fit(){
   window.scrollTo(0,0);
 }
 if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',()=>window.scrollTo(0,0));fit()}
-$('#btnMic').onclick=()=>{const e=$('#sheet');e.focus();const r=document.createRange();r.selectNodeContents(e);r.collapse(false);const q=getSelection();q.removeAllRanges();q.addRange(r)};
 $('#btnBack').onclick=closeDoc;
 $('#btnDel').onclick=()=>delDoc(true);
 
@@ -285,7 +295,8 @@ $('#sMail').onclick=()=>{
   afterSend();
 };
 $('#btnPrint').onclick=()=>{
-  saveNow();readM();
+  saveNow();
+  const T=tpl[curTipo()],tplM=T.m,tplImg=T.img;
   const w=window.open('','_blank');
   if(!w){alert('El navegador ha bloqueado la ventana de impresión.');return}
   const pt=Math.round(fsize*0.75);
@@ -299,33 +310,44 @@ $('#btnPrint').onclick=()=>{
   w.document.close();w.focus();setTimeout(()=>w.print(),400);
 };
 
-/* ---------- plantilla (solo en este dispositivo) ---------- */
-const TK='dil_tpl_m';
-let tplImg=null,tplM={t:25,b:25,l:25,r:25};
-try{Object.assign(tplM,JSON.parse(localStorage.getItem(TK)||'{}'))}catch(e){}
+/* ---------- plantillas por tipo (solo en este dispositivo) ---------- */
+const TIPOS={prev:'Diligencia de prevención',vial:'Diligencia de prevención por siniestro vial'};
+const TKB='dil_tpl_m';
+const tpl={prev:{img:null,m:{t:25,b:25,l:25,r:25}},vial:{img:null,m:{t:25,b:25,l:25,r:25}}};
+try{
+  const old=localStorage.getItem(TKB);
+  ['prev','vial'].forEach(k=>{const v=localStorage.getItem(TKB+'_'+k)||(k==='prev'?old:null);if(v)Object.assign(tpl[k].m,JSON.parse(v))});
+}catch(e){}
 const idb={
   open(){return new Promise((res,rej)=>{const r=indexedDB.open('dil',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
   async get(k){const d=await this.open();return new Promise(res=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})},
   async set(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
   async del(k){const d=await this.open();return new Promise(res=>{const t=d.transaction('k','readwrite');t.objectStore('k').delete(k);t.oncomplete=res;t.onerror=res})}
 };
-function tplInfo(){$('#tplInfo').textContent=tplImg?'✓ Plantilla cargada en este móvil':'Sin plantilla cargada'}
-function readM(){['T','B','L','R'].forEach(k=>{const v=parseFloat($('#m'+k).value.replace(',','.'));if(!isNaN(v))tplM[k.toLowerCase()]=Math.max(0,Math.min(80,v))});try{localStorage.setItem(TK,JSON.stringify(tplM))}catch(e){}}
-function fillM(){['T','B','L','R'].forEach(k=>$('#m'+k).value=tplM[k.toLowerCase()])}
-$('#btnTpl').onclick=()=>{fillM();tplInfo();$('#mTpl').classList.add('on')};
+let tpTipo='prev';
+const curTipo=()=>cur&&cur.tipo?cur.tipo:'prev';
+function tplInfo(){
+  $('#tplInfo').textContent=TIPOS[tpTipo]+': '+(tpl[tpTipo].img?'✓ plantilla cargada en este móvil':'sin plantilla cargada');
+  $('#tpP').classList.toggle('pri',tpTipo==='prev');$('#tpV').classList.toggle('pri',tpTipo==='vial');
+}
+function readM(){const m=tpl[tpTipo].m;['T','B','L','R'].forEach(k=>{const v=parseFloat($('#m'+k).value.replace(',','.'));if(!isNaN(v))m[k.toLowerCase()]=Math.max(0,Math.min(80,v))});try{localStorage.setItem(TKB+'_'+tpTipo,JSON.stringify(m))}catch(e){}}
+function fillM(){const m=tpl[tpTipo].m;['T','B','L','R'].forEach(k=>$('#m'+k).value=m[k.toLowerCase()])}
+function pickTipo(t){readM();tpTipo=t;fillM();tplInfo()}
+$('#tpP').onclick=()=>pickTipo('prev');$('#tpV').onclick=()=>pickTipo('vial');
+$('#btnTpl').onclick=()=>{tpTipo='prev';fillM();tplInfo();$('#mTpl').classList.add('on')};
 $('#tplOk').onclick=()=>{readM();$('#mTpl').classList.remove('on')};
 $('#tplLoad').onclick=()=>$('#tplFile').click();
 $('#tplFile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
-  const r=new FileReader();
-  r.onload=async()=>{tplImg=r.result;try{await idb.set('tpl',tplImg)}catch(x){alert('No se pudo guardar la plantilla en este móvil.')}tplInfo()};
+  const t=tpTipo,r=new FileReader();
+  r.onload=async()=>{tpl[t].img=r.result;try{await idb.set('tpl_'+t,r.result)}catch(x){alert('No se pudo guardar la plantilla en este móvil.')}tplInfo()};
   r.readAsDataURL(f);e.target.value='';
 };
-$('#tplDel').onclick=async()=>{if(!confirm('¿Quitar la plantilla de este móvil?'))return;tplImg=null;await idb.del('tpl');tplInfo()};
+$('#tplDel').onclick=async()=>{if(!confirm('¿Quitar la plantilla de '+TIPOS[tpTipo].toLowerCase()+' de este móvil?'))return;tpl[tpTipo].img=null;await idb.del('tpl_'+tpTipo);tplInfo()};
 function pageHTML(){return $('#sheet').innerHTML}
 $('#btnPrev').onclick=()=>{
-  readM();const pg=$('#pvPage');
-  pg.style.backgroundImage=tplImg?'url('+tplImg+')':'none';
+  const T=tpl[curTipo()],tplM=T.m,pg=$('#pvPage');
+  pg.style.backgroundImage=T.img?'url('+T.img+')':'none';
   pg.style.padding=(tplM.t/297*100*1.414)+'cqw '+(tplM.r/210*100)+'cqw '+(tplM.b/297*100*1.414)+'cqw '+(tplM.l/210*100)+'cqw';
   pg.style.fontSize=(fsize*0.75/595*100)+'cqw';
   pg.innerHTML=pageHTML();$('#mPrev').classList.add('on');
@@ -349,7 +371,10 @@ function setupSW(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur){clearTimeout(saveT);saveNow()}});
 window.addEventListener('pagehide',()=>{if(cur){clearTimeout(saveT);saveNow()}});
-load();renderList();idb.get('tpl').then(v=>{tplImg=v}).catch(()=>{});
+load();renderList();(async()=>{try{
+  const old=await idb.get('tpl');if(old&&!(await idb.get('tpl_prev'))){await idb.set('tpl_prev',old);await idb.del('tpl')}
+  for(const k of ['prev','vial'])tpl[k].img=await idb.get('tpl_'+k);
+}catch(e){}})();
 try{const l=localStorage.getItem(KEYLAST);if(l&&docs.some(d=>d.id===l))openDoc(l)}catch(e){}
 setupSW();
 </script>
