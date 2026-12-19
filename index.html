@@ -49,7 +49,9 @@ body.kb #titleRow,body.kb #status{display:none}
 #titleRow{padding:6px 12px 0;flex:none}
 #sheetWrap{flex:1;min-height:0;overflow:auto;background:#1a1a1a;padding:8px;-webkit-overflow-scrolling:touch}
 #sheet{background:#fff;color:#000;max-width:794px;min-height:100%;margin:0 auto;padding:20px 18px;border-radius:4px;outline:none;font-family:"Times New Roman",Times,serif;font-size:16px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;-webkit-user-select:text;user-select:text}
-#sheet p,#sheet div{margin:0}
+#sheet{text-align:justify}
+#sheet p{margin:0 0 .9em;text-indent:1.8em;text-align:justify}
+#sheet div{margin:0}
 #sheet ul,#sheet ol{margin:0;padding-left:26px;white-space:normal}
 #edBar{align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #222;display:flex;gap:8px;flex:none}
 #edBar button{flex:1;padding:14px 0;font-size:16px}#edBar .pri{flex:1.4}#edBar #btnMic{flex:none;width:60px;height:60px;border-radius:50%;padding:0;font-size:26px;background:#ff8a00;border-color:#ff8a00;color:#000;box-shadow:0 4px 14px rgba(0,0,0,.4)}
@@ -65,7 +67,9 @@ body.kb #titleRow,body.kb #status{display:none}
 .bx h2{margin:0;font-size:17px}.bx p{margin:0;color:#aaa;font-size:13px}.bx button{padding:12px}
 #pvPage{width:100%;aspect-ratio:210/297;background:#fff center/100% 100% no-repeat;color:#000;font-family:"Times New Roman",Times,serif;container-type:inline-size;overflow:hidden;white-space:pre-wrap;line-height:1.5}
 #pvPage ul,#pvPage ol{margin:0;padding-left:1.5em;white-space:normal}
-#pvPage p,#pvPage div{margin:0}
+#pvPage{text-align:justify}
+#pvPage p{margin:0 0 .9em;text-indent:1.8em;text-align:justify}
+#pvPage div{margin:0}
 #box h2{margin:0 0 4px;font-size:17px}
 #box p{margin:0;color:#aaa;font-size:13px}
 #box button{padding:12px}
@@ -93,7 +97,7 @@ body.kb #titleRow,body.kb #status{display:none}
     </div>
     <div id="tools">
       <button data-c="bold"><b>N</b></button><button data-c="italic"><i>K</i></button><button data-c="underline"><u>S</u></button>
-      <button data-c="insertUnorderedList">•</button><button data-c="insertOrderedList">1.</button><button id="btnAl">≡</button>
+      <button data-c="insertUnorderedList">•</button><button data-c="insertOrderedList">1.</button><button id="btnAl">☰</button>
       <button data-c="undo">↶</button><button data-c="redo">↷</button><button id="fMinus">A−</button><button id="fPlus">A+</button><button data-c="justifyFull">☰</button><button data-c="removeFormat">Tx</button>
     </div>
     <div id="titleRow"><input type="text" id="title" placeholder="Título (solo para reconocerla en la lista)" maxlength="80"></div>
@@ -128,7 +132,7 @@ body.kb #titleRow,body.kb #status{display:none}
   <div id="pvWrap" style="flex:1;overflow:auto;background:#222"><div id="pvPage"></div></div>
 </div></div>
 <script>
-const VERSION='1.0.3';
+const VERSION='1.0.4';
 const KEY='dil_docs',KEYLAST='dil_last';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -141,7 +145,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let cur=null;
 
 function fmt(ts){const d=new Date(ts);return d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
-function plain(html){const d=document.createElement('div');d.innerHTML=html.replace(/<\/(div|p|li)>/gi,'$&\n').replace(/<br\s*\/?>/gi,'\n');return (d.textContent||'').replace(/\n{3,}/g,'\n\n').trim()}
+function plain(html){const d=document.createElement('div');d.innerHTML=html.replace(/<\/p>/gi,'$&\n\n').replace(/<\/(div|li)>/gi,'$&\n').replace(/<br\s*\/?>/gi,'\n');return (d.textContent||'').replace(/\n{3,}/g,'\n\n').trim()}
 
 /* ---------- lista ---------- */
 function renderList(){
@@ -165,13 +169,13 @@ let fsize=16,saveT=null;
 function applySize(){$('#sheet').style.fontSize=fsize+'px'}
 function openDoc(id){
   cur=docs.find(d=>d.id===id);if(!cur)return;
-  $('#title').value=cur.title||'';$('#sheet').innerHTML=cur.html||'';
+  $('#title').value=cur.title||'';$('#sheet').innerHTML=cur.html||'<p><br></p>';
   fsize=cur.fs||16;applySize();show('sEdit');
   try{localStorage.setItem(KEYLAST,id)}catch(e){}
   $('#status').textContent='Guardado en este móvil';
 }
 function newDoc(){
-  const d={id:uid(),title:'',html:'',fs:16,upd:Date.now()};
+  const d={id:uid(),title:'',html:'<p><br></p>',fs:16,upd:Date.now()};
   docs.push(d);persist();openDoc(d.id);$('#sheet').focus();
 }
 function saveNow(){
@@ -219,9 +223,18 @@ $('#btnFecha').onclick=()=>{
 };
 $('#btnNew').onclick=newDoc;
 $('#btnAa').onclick=()=>$('#tools').classList.toggle('on');
-let alI=0;const ALS=['justifyLeft','justifyCenter','justifyRight','justifyFull'],ALT=['⯇','≡','⯈','☰'];
+let alI=3;const ALS=['justifyLeft','justifyCenter','justifyRight','justifyFull'],ALT=['⯇','≡','⯈','☰'];
 $('#btnAl').addEventListener('mousedown',e=>e.preventDefault());
 $('#btnAl').onclick=()=>{alI=(alI+1)%4;$('#sheet').focus();document.execCommand(ALS[alI],false,null);$('#btnAl').textContent=ALT[alI];queueSave()};
+try{document.execCommand('defaultParagraphSeparator',false,'p')}catch(e){}
+function ensureP(){
+  const e=$('#sheet');
+  if(!e.innerHTML.trim()||e.innerHTML==='<br>'){e.innerHTML='<p><br></p>';const r=document.createRange();r.setStart(e.firstChild,0);r.collapse(true);const q=getSelection();q.removeAllRanges();q.addRange(r);return}
+  const f=e.firstChild;
+  if(f&&(f.nodeType===3||f.nodeName==='BR'||f.nodeName==='DIV'))document.execCommand('formatBlock',false,'p');
+}
+$('#sheet').addEventListener('focus',ensureP);
+$('#sheet').addEventListener('input',ensureP);
 const vv=window.visualViewport;
 function fit(){
   if(!vv)return;
@@ -239,7 +252,7 @@ $('#btnDel').onclick=()=>delDoc(true);
 function wordHTML(){
   const body=$('#sheet').innerHTML;
   return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Diligencia</title>'+
-  '<style>@page{size:21cm 29.7cm;margin:2.5cm}body{font-family:"Times New Roman",serif;font-size:'+Math.round(fsize*0.75)+'pt;line-height:1.5}p,div{margin:0}</style></head><body>'+body+'</body></html>';
+  '<style>@page{size:21cm 29.7cm;margin:2.5cm}body{font-family:"Times New Roman",serif;font-size:'+Math.round(fsize*0.75)+'pt;line-height:1.5}p{margin:0 0 .9em;text-indent:1.8em;text-align:justify}div{margin:0}body{text-align:justify}</style></head><body>'+body+'</body></html>';
 }
 function fileName(){
   const t=($('#title').value||'Diligencia').replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'Diligencia';
@@ -280,7 +293,7 @@ $('#btnPrint').onclick=()=>{
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Diligencia</title><style>'+
    '@page{size:A4;margin:'+tplM.t+'mm '+tplM.r+'mm '+tplM.b+'mm '+tplM.l+'mm}'+
    'html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-   'body{font-family:"Times New Roman",serif;font-size:'+pt+'pt;line-height:1.5;white-space:pre-wrap}div,p{margin:0}ul,ol{white-space:normal}'+
+   'body{font-family:"Times New Roman",serif;font-size:'+pt+'pt;line-height:1.5;white-space:pre-wrap;text-align:justify}div{margin:0}p{margin:0 0 .9em;text-indent:1.8em;text-align:justify}ul,ol{white-space:normal}'+
    '.bg{position:fixed;z-index:-1;left:-'+tplM.l+'mm;top:-'+tplM.t+'mm;width:210mm;height:297mm;background:url('+(tplImg||'')+') 0 0/210mm 297mm no-repeat}'+
    '</style></head><body>'+bg+$('#sheet').innerHTML+'</body></html>');
   w.document.close();w.focus();setTimeout(()=>w.print(),400);
