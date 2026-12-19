@@ -140,7 +140,7 @@ body.kb #titleRow,body.kb #status,body.kb #tipoBadge{display:none}
   <div id="pvWrap" style="flex:1;overflow:auto;background:#222"><div id="pvPage"></div></div>
 </div></div>
 <script>
-const VERSION='1.0.5';
+const VERSION='1.0.6';
 const KEY='dil_docs',KEYLAST='dil_last';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -375,7 +375,15 @@ load();renderList();(async()=>{try{
   const old=await idb.get('tpl');if(old&&!(await idb.get('tpl_prev'))){await idb.set('tpl_prev',old);await idb.del('tpl')}
   for(const k of ['prev','vial'])tpl[k].img=await idb.get('tpl_'+k);
 }catch(e){}})();
-try{const l=localStorage.getItem(KEYLAST);if(l&&docs.some(d=>d.id===l))openDoc(l)}catch(e){}
+try{
+  const qs=new URLSearchParams(location.search),nw=qs.get('nueva');
+  if(nw==='vial'||nw==='prev'){
+    history.replaceState(null,'',location.pathname); // para que al recargar no cree otra
+    // reutiliza un borrador vacío del mismo tipo si lo hay
+    const vac=docs.find(d=>d.tipo===nw&&!d.title&&!plain(d.html));
+    if(vac)openDoc(vac.id);else newDoc(nw);
+  }else{const l=localStorage.getItem(KEYLAST);if(l&&docs.some(d=>d.id===l))openDoc(l)}
+}catch(e){}
 setupSW();
 </script>
 </body>
