@@ -21,7 +21,7 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f2;font:16px/1.35 -app
 #top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #222}
 #top h1{font-size:18px;margin:0;flex:1;letter-spacing:.5px}
 #top h1 b{color:#ff8a00}
-button{font:inherit;color:inherit;background:#1b1b1b;border:1px solid #333;border-radius:10px;padding:8px 12px;cursor:pointer}
+button{font:inherit;color:inherit;background:#1b1b1b;border:1px solid #333;border-radius:12px;padding:8px 12px;cursor:pointer}
 button:active{background:#2a2a2a}
 button.pri{background:#ff8a00;color:#000;border-color:#ff8a00;font-weight:700}
 button.dng{color:#ff6b5e;border-color:#5a2a25}
@@ -49,8 +49,8 @@ input[type=text]{font:inherit;color:#f2f2f2;background:#111;border:1px solid #33
 #sheet{background:#fff;color:#000;max-width:794px;min-height:100%;margin:0 auto;padding:28px 24px;border-radius:2px;outline:none;font-family:"Times New Roman",Times,serif;font-size:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;-webkit-user-select:text;user-select:text}
 #sheet p,#sheet div{margin:0}
 #sheet ul,#sheet ol{margin:0;padding-left:26px;white-space:normal}
-#edBar{padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #222;display:flex;gap:8px;flex:none}
-#edBar button{flex:1}
+#edBar{align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #222;display:flex;gap:8px;flex:none}
+#edBar button{flex:1;padding:14px 0;font-size:16px}#edBar .pri{flex:1.4}#edBar #btnMic{flex:none;width:60px;height:60px;border-radius:50%;padding:0;font-size:26px;background:#ff8a00;border-color:#ff8a00;color:#000;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #status{font-size:12px;color:#888;text-align:center;padding:2px 0;flex:none}
 
 /* hoja de envío */
@@ -98,7 +98,7 @@ input[type=text]{font:inherit;color:#f2f2f2;background:#111;border:1px solid #33
     <div id="titleRow"><input type="text" id="title" placeholder="Título (solo para reconocerla en la lista)" maxlength="80"></div>
     <div id="sheetWrap"><div id="sheet" contenteditable="true" spellcheck="true" lang="es" autocapitalize="sentences"></div></div>
     <div id="status">Guardado en este móvil</div>
-    <div id="edBar"><button id="btnPrev">👁 Vista</button><button id="btnPrint">🖨 PDF</button><button class="pri" id="btnSend">✉ Enviar</button></div>
+    <div id="edBar"><button id="btnPrev">👁 Vista</button><button class="pri" id="btnSend">✉ Enviar</button><button id="btnMic" aria-label="Dictar">🎤</button></div>
   </section>
 </div>
 
@@ -123,11 +123,11 @@ input[type=text]{font:inherit;color:#f2f2f2;background:#111;border:1px solid #33
   <button id="tplOk">Cerrar</button>
 </div></div>
 <div id="mPrev" class="mod"><div class="bx" style="max-width:none;height:92%;padding:8px">
-  <div style="display:flex;gap:8px"><button id="pvClose" style="flex:1">Cerrar vista</button></div>
+  <div style="display:flex;gap:8px"><button id="pvClose" style="flex:1">Cerrar vista</button><button id="btnPrint" class="pri" style="flex:1">🖨 Imprimir / PDF</button></div>
   <div id="pvWrap" style="flex:1;overflow:auto;background:#222"><div id="pvPage"></div></div>
 </div></div>
 <script>
-const VERSION='1.0.1';
+const VERSION='1.0.2';
 const KEY='dil_docs',KEYLAST='dil_last';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -217,6 +217,7 @@ $('#btnFecha').onclick=()=>{
   $('#sheet').focus();document.execCommand('insertText',false,t);queueSave();
 };
 $('#btnNew').onclick=newDoc;
+$('#btnMic').onclick=()=>{const e=$('#sheet');e.focus();const r=document.createRange();r.selectNodeContents(e);r.collapse(false);const q=getSelection();q.removeAllRanges();q.addRange(r)};
 $('#btnBack').onclick=closeDoc;
 $('#btnDel').onclick=()=>delDoc(true);
 
