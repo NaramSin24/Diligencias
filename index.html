@@ -200,7 +200,7 @@ details.vs[open]>summary::after{content:'▴'}
 <script src="lib/plv52.js"></script>
 <script src="lib/vform.js"></script>
 <script>
-const VERSION='1.2.1';
+const VERSION='1.3.0';
 const KEY='dil_docs',KEYLAST='dil_last';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -494,7 +494,7 @@ try{
     history.replaceState(null,'',location.pathname); // para que al recargar no cree otra
     // reutiliza un borrador vacío del mismo tipo si lo hay
     const vac=docs.find(d=>d.tipo===nw&&isEmptyDoc(d));
-    if(vac){if(nw==='vial'){Object.assign(vac.v,{fecha:todayISO(),ha:nowHM()});PLV52.quick(vac.v);vac.v.horAuto=true;vac.v.aluAuto=true}openDoc(vac.id)}else newDoc(nw);
+    if(vac){if(nw==='vial')Object.assign(vac.v,{fecha:todayISO(),ha:nowHM()});openDoc(vac.id)}else newDoc(nw);
   }else{const l=localStorage.getItem(KEYLAST);if(l&&docs.some(d=>d.id===l))openDoc(l)}
 }catch(e){}
 setupSW();
