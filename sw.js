@@ -1,5 +1,5 @@
 // Diligencias · service worker. Cambia VERSION en cada actualización para avisar a los usuarios.
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CACHE = 'diligencias-' + VERSION;
 const SHELL = ['lib/jspdf.umd.min.js', 'lib/fonts.js', 'lib/pdfprev.js', 'lib/fonts52.js', 'lib/plv52data.js', 'lib/plv52.js', 'lib/vform.js', './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
