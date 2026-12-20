@@ -1,7 +1,7 @@
 // Diligencias · service worker. Cambia VERSION en cada actualización para avisar a los usuarios.
-const VERSION = '1.0.6';
+const VERSION = '1.1.0';
 const CACHE = 'diligencias-' + VERSION;
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const SHELL = ['lib/jspdf.umd.min.js', 'lib/fonts.js', 'lib/pdfprev.js', './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
