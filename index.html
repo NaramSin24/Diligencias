@@ -68,6 +68,32 @@ input[type=date],input[type=time],input[type=text]{font:inherit;color:#f2f2f2;ba
 #edBar{align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #222;display:flex;gap:8px;flex:none}
 #edBar button{flex:1;padding:14px 0;font-size:16px}#edBar .pri{flex:1.4}#edBar #btnMicX{flex:none;width:60px;height:60px;border-radius:50%;padding:0;font-size:26px;background:#ff8a00;border-color:#ff8a00;color:#000;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #status{font-size:12px;color:#888;text-align:center;padding:2px 0;flex:none}
+/* formulario PLV-52 */
+#vForm{display:none}
+#sEdit.vial #vForm{display:block;flex:1;min-height:0;overflow:auto;padding:8px 10px 14px;-webkit-overflow-scrolling:touch}
+#sEdit.vial #sheetWrap,#sEdit.vial #titleRow,#sEdit.vial #btnFecha,#sEdit.vial #btnAa,#sEdit.vial #tools{display:none!important}
+details.vs{background:#111;border:1px solid #2a2a2a;border-radius:12px;margin-bottom:8px}
+details.vs>summary{padding:13px 14px;font-weight:700;color:#ff8a00;list-style:none;min-height:44px;cursor:pointer}
+details.vs>summary::-webkit-details-marker{display:none}
+details.vs>summary::after{content:'▾';float:right;color:#888}
+details.vs[open]>summary::after{content:'▴'}
+.vb{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
+.vb .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vb label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#999;min-width:0}
+.vb label.f.w{grid-column:1/3}
+.vb .r{display:flex;gap:6px}.vb .r button{min-height:44px;flex:none;padding:0 8px}.vb .r input{flex:1;min-width:0;width:auto}.vb input{min-height:44px}
+.vb input[type=date],.vb input[type=time]{color-scheme:dark}
+.vb textarea{font:inherit;font-size:16px;color:#f2f2f2;background:#0b0b0b;border:1px solid #333;border-radius:10px;padding:9px 10px;width:100%;resize:vertical}
+.cl{font-size:12px;color:#999;margin-bottom:4px}
+.cr{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:8px 12px;font-size:15px;border-radius:22px;background:#1b1b1b}
+.chip.on,.chip.pri{background:#ff8a00;color:#000;border-color:#ff8a00;font-weight:700}
+.chip.pri:not(.on){background:#2a1a00;color:#ff8a00;border-color:#6a3d00}
+.ce{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.hint{font-size:12px;color:#888}
+.qt{font-size:13px;color:#ff8a00;margin-bottom:6px}
+.sv{border-top:1px solid #222;padding-top:8px;display:flex;flex-direction:column;gap:8px}
+
 
 /* hoja de envío */
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:10}
@@ -114,6 +140,7 @@ input[type=date],input[type=time],input[type=text]{font:inherit;color:#f2f2f2;ba
       <button data-c="undo">↶</button><button data-c="redo">↷</button><button id="fMinus">A−</button><button id="fPlus">A+</button><button data-c="justifyFull">☰</button><button data-c="removeFormat">Tx</button>
     </div>
     <div id="tipoBadge" style="padding:6px 12px 0;color:#ff8a00;font-size:13px;font-weight:700;flex:none"></div>
+    <div id="vForm"></div>
     <div id="datos">
       <label>Fecha<input type="date" id="fF"></label>
       <label>Hora inicio<span class="r"><input type="time" id="fHi"><button class="sm" id="bHi">Ahora</button></span></label>
@@ -168,8 +195,12 @@ input[type=date],input[type=time],input[type=text]{font:inherit;color:#f2f2f2;ba
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/fonts.js"></script>
 <script src="lib/pdfprev.js"></script>
+<script src="lib/fonts52.js"></script>
+<script src="lib/plv52data.js"></script>
+<script src="lib/plv52.js"></script>
+<script src="lib/vform.js"></script>
 <script>
-const VERSION='1.1.0';
+const VERSION='1.2.0';
 const KEY='dil_docs',KEYLAST='dil_last';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -191,7 +222,7 @@ function renderList(){
   if(!arr.length){L.innerHTML='<div class="empty">No hay diligencias guardadas.<br>Pulsa “Nueva diligencia” para empezar.</div>';return}
   arr.forEach(d=>{
     const e=document.createElement('div');e.className='it';
-    const txt=plain(d.html);
+    const txt=d.tipo==='vial'?'':plain(d.html);
     e.innerHTML='<div class="tx"><div class="t"></div><div class="s"></div></div><button class="sm">Abrir</button>';
     e.querySelector('.t').textContent=d.title||txt.split('\n')[0].slice(0,60)||'(sin título)';
     e.querySelector('.s').textContent=(d.tipo==='vial'?'Siniestro vial · ':'Prevención · ')+fmt(d.upd);
@@ -211,26 +242,31 @@ function fillFields(){const f=cur.f;$('#fF').value=f.fecha||'';$('#fHi').value=f
 function readFields(){if(!cur||!cur.f)return;const f=cur.f;f.fecha=$('#fF').value;f.hi=$('#fHi').value;f.hf=$('#fHf').value;f.n1=$('#fN1').value.trim();f.n2=$('#fN2').value.trim();try{localStorage.setItem('dil_n1',f.n1);localStorage.setItem('dil_n2',f.n2)}catch(e){}}
 function openDoc(id){
   cur=docs.find(d=>d.id===id);if(!cur)return;if(!cur.tipo)cur.tipo='prev';$('#tipoBadge').textContent=TIPOS[cur.tipo];
-  $('#sEdit').classList.toggle('prev',cur.tipo==='prev');document.body.classList.remove('dh');
+  $('#sEdit').classList.toggle('prev',cur.tipo==='prev');$('#sEdit').classList.toggle('vial',cur.tipo==='vial');document.body.classList.remove('dh');
+  if(cur.tipo==='vial'){if(!cur.v)cur.v=PLV52.newV(vDefaults());VForm.mount($('#vForm'),cur.v,queueSave);$('#vForm').scrollTop=0}
   if(cur.tipo==='prev'){if(!cur.f)cur.f={fecha:todayISO(),hi:nowHM(),hf:'',n1:lsGet('dil_n1'),n2:lsGet('dil_n2')};fillFields()}
   $('#title').value=cur.title||'';$('#sheet').innerHTML=cur.html||'<p><br></p>';
   fsize=cur.fs||16;applySize();show('sEdit');
   try{localStorage.setItem(KEYLAST,id)}catch(e){}
   $('#status').textContent='Guardado en este móvil';
 }
+function vDefaults(){return {fecha:todayISO(),ha:nowHM(),nip:lsGet('dil_v_nip')||lsGet('dil_n1'),ind:lsGet('dil_v_ind')}}
+function isEmptyDoc(d){return d.tipo==='vial'?PLV52.isEmpty(d.v):(!d.title&&!plain(d.html))}
 function newDoc(tipo){
   const d={id:uid(),tipo:tipo||'prev',title:'',html:'<p><br></p>',fs:16,upd:Date.now()};
-  docs.push(d);persist();openDoc(d.id);if(d.tipo!=='prev')$('#sheet').focus();
+  if(d.tipo==='vial')d.v=PLV52.newV(vDefaults());
+  docs.push(d);persist();openDoc(d.id);
 }
 function saveNow(){
   if(!cur)return;
-  readFields();cur.title=$('#title').value.trim();cur.html=$('#sheet').innerHTML;cur.fs=fsize;cur.upd=Date.now();
+  if(cur.tipo==='vial'){const v=cur.v;cur.title=(v.lugar||(v.u.find(u=>u.mat)||{}).mat||'').trim();cur.upd=Date.now()}
+  else{readFields();cur.title=$('#title').value.trim();cur.html=$('#sheet').innerHTML;cur.fs=fsize;cur.upd=Date.now()}
   if(persist())$('#status').textContent='Guardado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · solo en este móvil';
 }
 function queueSave(){$('#status').textContent='Guardando…';clearTimeout(saveT);saveT=setTimeout(saveNow,500)}
 function closeDoc(){
   if(cur){clearTimeout(saveT);saveNow();
-    if(!cur.title&&!plain(cur.html)){docs=docs.filter(d=>d.id!==cur.id);persist()} // no guarda vacías
+    if(isEmptyDoc(cur)){docs=docs.filter(d=>d.id!==cur.id);persist()} // no guarda vacías
   }
   cur=null;try{localStorage.removeItem(KEYLAST)}catch(e){}
   renderList();show('sList');
@@ -313,31 +349,33 @@ function fileName(){
 }
 function makeFile(){return new File(['\ufeff'+wordHTML()],fileName(),{type:'application/msword'})}
 let pdfUrl=null;
-function pdfName(){const f=cur.f||{};return 'Diligencia prevencion '+(f.fecha||todayISO())+' '+((f.hi||'').replace(':','')||'')+'.pdf'}
+function pdfName(){
+  if(cur.tipo==='vial'){const v=cur.v;return 'Diligencia siniestro vial '+(v.fecha||todayISO())+' '+((v.ha||'').replace(':','')||'')+'.pdf'}
+  const f=cur.f||{};return 'Diligencia prevencion '+(f.fecha||todayISO())+' '+((f.hi||'').replace(':','')||'')+'.pdf'}
 function prevBlob(){
   saveNow();
+  if(cur.tipo==='vial')return PLV52.build(cur.v,tpl.vial.img).output('blob');
   if(!cur.f.hf){cur.f.hf=nowHM();$('#fHf').value=cur.f.hf;saveNow()}
   const f=cur.f,doc=buildPrevPDF({fecha:f.fecha,hi:f.hi,hf:f.hf,n1:f.n1,n2:f.n2,html:$('#sheet').innerHTML},tpl.prev.img);
   return doc.output('blob');
 }
 async function currentFile(){
-  if(curTipo()==='prev')return new File([prevBlob()],pdfName(),{type:'application/pdf'});
-  return makeFile();
+  return new File([prevBlob()],pdfName(),{type:'application/pdf'});
 }
 function showPdfV(){
-  if(!plain($('#sheet').innerHTML)){alert('Escribe primero el texto de la diligencia.');return}
+  saveNow();if(isEmptyDoc(cur)){alert(cur.tipo==='vial'?'Rellena primero algún dato de la diligencia.':'Escribe primero el texto de la diligencia.');return}
   try{
     const b=prevBlob();if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(b);
     $('#pvF').src=pdfUrl+'#toolbar=0&navpanes=0';$('#pvOpen').href=pdfUrl;
-    $('#pvMsg').textContent=tpl.prev.img?'Vista previa del PDF. En “Abrir” lo ves a pantalla completa.':'⚠ Falta cargar el logo de la cabecera: ⚙ Plantilla → Prevención.';
+    $('#pvMsg').textContent=tpl[cur.tipo].img?'Vista previa del PDF. En “Abrir” lo ves a pantalla completa.':'⚠ Falta cargar el logo de la cabecera: ⚙ Plantilla → '+(cur.tipo==='vial'?'Siniestro vial.':'Prevención.');
     $('#mPdfV').classList.add('on');
   }catch(e){alert('No se pudo crear el PDF: '+e.message)}
 }
 $('#pvCl').onclick=()=>$('#mPdfV').classList.remove('on');
 $('#pvShare').onclick=()=>{$('#mPdfV').classList.remove('on');shareFile()};
 function openSend(){
-  saveNow();if(!plain($('#sheet').innerHTML)){alert('La diligencia está vacía.');return}
-  const pv=curTipo()==='prev';
+  saveNow();if(isEmptyDoc(cur)){alert('La diligencia está vacía.');return}
+  const pv=true;
   $('#sendTxt').textContent=pv?'Se genera un PDF con la plantilla, listo para imprimir. Elige el correo desde el menú de compartir.':'Se genera un archivo Word con el texto. Elige el correo desde el menú de compartir.';
   $('#sShare').textContent=pv?'✉ Compartir PDF':'✉ Compartir archivo (Word)';
   $('#sMail').style.display=pv?'none':'';
@@ -399,13 +437,14 @@ const idb={
   async del(k){const d=await this.open();return new Promise(res=>{const t=d.transaction('k','readwrite');t.objectStore('k').delete(k);t.oncomplete=res;t.onerror=res})}
 };
 let tpTipo='prev';
+const tk=k=>'tpl_'+(k==='vial'?'vial2':k); // el logo de siniestro vial usa clave propia (antes se cargaba una hoja entera)
 const curTipo=()=>cur&&cur.tipo?cur.tipo:'prev';
 function tplInfo(){
   const pv=tpTipo==='prev';
-  $('#tplMarg').style.display=pv?'none':'';
-  $('#tplHelp').textContent=pv?'Carga el logo de la cabecera (PNG o JPG). El resto de la plantilla ya está dentro de la app. Se guarda solo en este móvil; no se sube a ningún sitio.':'Carga una imagen (PNG o JPG) de la hoja completa A4, con escudo y cabecera. Se guarda solo en este móvil; no se sube a ningún sitio.';
-  $('#tplLoad').textContent=pv?'Cargar logo de la cabecera':'Cargar imagen de plantilla';
-  $('#tplInfo').textContent=TIPOS[tpTipo]+': '+(tpl[tpTipo].img?(pv?'✓ logo cargado en este móvil':'✓ plantilla cargada en este móvil'):(pv?'sin logo cargado':'sin plantilla cargada'));
+  $('#tplMarg').style.display='none';
+  $('#tplHelp').textContent='Carga el logo de la cabecera'+(pv?'':' (el de la PLV)')+' (PNG o JPG). El resto de la plantilla ya está dentro de la app. Se guarda solo en este móvil; no se sube a ningún sitio.';
+  $('#tplLoad').textContent='Cargar logo de la cabecera';
+  $('#tplInfo').textContent=TIPOS[tpTipo]+': '+(tpl[tpTipo].img?'✓ logo cargado en este móvil':'sin logo cargado');
   $('#tpP').classList.toggle('pri',tpTipo==='prev');$('#tpV').classList.toggle('pri',tpTipo==='vial');
 }
 function readM(){const m=tpl[tpTipo].m;['T','B','L','R'].forEach(k=>{const v=parseFloat($('#m'+k).value.replace(',','.'));if(!isNaN(v))m[k.toLowerCase()]=Math.max(0,Math.min(80,v))});try{localStorage.setItem(TKB+'_'+tpTipo,JSON.stringify(m))}catch(e){}}
@@ -418,18 +457,13 @@ $('#tplLoad').onclick=()=>$('#tplFile').click();
 $('#tplFile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const t=tpTipo,r=new FileReader();
-  r.onload=async()=>{tpl[t].img=r.result;try{await idb.set('tpl_'+t,r.result)}catch(x){alert('No se pudo guardar la plantilla en este móvil.')}tplInfo()};
+  r.onload=async()=>{tpl[t].img=r.result;try{await idb.set(tk(t),r.result)}catch(x){alert('No se pudo guardar la plantilla en este móvil.')}tplInfo()};
   r.readAsDataURL(f);e.target.value='';
 };
-$('#tplDel').onclick=async()=>{if(!confirm('¿Quitar la plantilla de '+TIPOS[tpTipo].toLowerCase()+' de este móvil?'))return;tpl[tpTipo].img=null;await idb.del('tpl_'+tpTipo);tplInfo()};
+$('#tplDel').onclick=async()=>{if(!confirm('¿Quitar la plantilla de '+TIPOS[tpTipo].toLowerCase()+' de este móvil?'))return;tpl[tpTipo].img=null;await idb.del(tk(tpTipo));tplInfo()};
 function pageHTML(){return $('#sheet').innerHTML}
 $('#btnPrev').onclick=()=>{
-  if(curTipo()==='prev'){showPdfV();return}
-  const T=tpl[curTipo()],tplM=T.m,pg=$('#pvPage');
-  pg.style.backgroundImage=T.img?'url('+T.img+')':'none';
-  pg.style.padding=(tplM.t/297*100*1.414)+'cqw '+(tplM.r/210*100)+'cqw '+(tplM.b/297*100*1.414)+'cqw '+(tplM.l/210*100)+'cqw';
-  pg.style.fontSize=(fsize*0.75/595*100)+'cqw';
-  pg.innerHTML=pageHTML();$('#mPrev').classList.add('on');
+  showPdfV();
 };
 $('#pvClose').onclick=()=>$('#mPrev').classList.remove('on');
 
@@ -452,15 +486,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur){clear
 window.addEventListener('pagehide',()=>{if(cur){clearTimeout(saveT);saveNow()}});
 load();renderList();(async()=>{try{
   const old=await idb.get('tpl');if(old&&!(await idb.get('tpl_prev'))){await idb.set('tpl_prev',old);await idb.del('tpl')}
-  for(const k of ['prev','vial'])tpl[k].img=await idb.get('tpl_'+k);
+  for(const k of ['prev','vial'])tpl[k].img=await idb.get(tk(k));
 }catch(e){}})();
 try{
   const qs=new URLSearchParams(location.search),nw=qs.get('nueva');
   if(nw==='vial'||nw==='prev'){
     history.replaceState(null,'',location.pathname); // para que al recargar no cree otra
     // reutiliza un borrador vacío del mismo tipo si lo hay
-    const vac=docs.find(d=>d.tipo===nw&&!d.title&&!plain(d.html));
-    if(vac)openDoc(vac.id);else newDoc(nw);
+    const vac=docs.find(d=>d.tipo===nw&&isEmptyDoc(d));
+    if(vac){if(nw==='vial'){Object.assign(vac.v,{fecha:todayISO(),ha:nowHM()});PLV52.quick(vac.v);vac.v.horAuto=true;vac.v.aluAuto=true}openDoc(vac.id)}else newDoc(nw);
   }else{const l=localStorage.getItem(KEYLAST);if(l&&docs.some(d=>d.id===l))openDoc(l)}
 }catch(e){}
 setupSW();
