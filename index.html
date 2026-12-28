@@ -139,9 +139,10 @@ details.vs[open]>summary::after{content:'▴'}
       <button data-c="insertUnorderedList">•</button><button data-c="insertOrderedList">1.</button><button id="btnAl">☰</button>
       <button data-c="undo">↶</button><button data-c="redo">↷</button><button id="fMinus">A−</button><button id="fPlus">A+</button><button data-c="justifyFull">☰</button><button data-c="removeFormat">Tx</button>
     </div>
-    <div id="tipoBadge" style="padding:6px 12px 0;color:#ff8a00;font-size:13px;font-weight:700;flex:none"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 12px 0;color:#ff8a00;font-size:13px;font-weight:700;flex:none"><span id="tipoBadge"></span><span id="sireBadge" style="white-space:nowrap"></span></div>
     <div id="vForm"></div>
     <div id="datos">
+      <label style="grid-column:1/3">Número SIRE<input type="text" inputmode="numeric" id="fSire" maxlength="30" autocomplete="off"></label>
       <label>Fecha<input type="date" id="fF"></label>
       <label>Hora inicio<span class="r"><input type="time" id="fHi"><button class="sm" id="bHi">Ahora</button></span></label>
       <label>NIP 1<input type="text" inputmode="numeric" id="fN1" maxlength="8" autocomplete="off"></label>
@@ -238,13 +239,15 @@ function applySize(){$('#sheet').style.fontSize=fsize+'px'}
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const nowHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
-function fillFields(){const f=cur.f;$('#fF').value=f.fecha||'';$('#fHi').value=f.hi||'';$('#fHf').value=f.hf||'';$('#fN1').value=f.n1||'';$('#fN2').value=f.n2||''}
-function readFields(){if(!cur||!cur.f)return;const f=cur.f;f.fecha=$('#fF').value;f.hi=$('#fHi').value;f.hf=$('#fHf').value;f.n1=$('#fN1').value.trim();f.n2=$('#fN2').value.trim();try{localStorage.setItem('dil_n1',f.n1);localStorage.setItem('dil_n2',f.n2)}catch(e){}}
+function fillFields(){const f=cur.f;$('#fF').value=f.fecha||'';$('#fHi').value=f.hi||'';$('#fHf').value=f.hf||'';$('#fN1').value=f.n1||'';$('#fN2').value=f.n2||'';$('#fSire').value=f.sire||'';pintaSire()}
+function pintaSire(){const n=cur&&cur.tipo==='prev'?$('#fSire').value.trim():'';$('#sireBadge').textContent=n?'SIRE: '+n:''}
+function readFields(){if(!cur||!cur.f)return;const f=cur.f;f.fecha=$('#fF').value;f.hi=$('#fHi').value;f.hf=$('#fHf').value;f.n1=$('#fN1').value.trim();f.n2=$('#fN2').value.trim();f.sire=$('#fSire').value.trim();pintaSire();try{localStorage.setItem('dil_n1',f.n1);localStorage.setItem('dil_n2',f.n2)}catch(e){}}
 function openDoc(id){
   cur=docs.find(d=>d.id===id);if(!cur)return;if(!cur.tipo)cur.tipo='prev';$('#tipoBadge').textContent=TIPOS[cur.tipo];
   $('#sEdit').classList.toggle('prev',cur.tipo==='prev');$('#sEdit').classList.toggle('vial',cur.tipo==='vial');document.body.classList.remove('dh');
   if(cur.tipo==='vial'){if(!cur.v)cur.v=PLV52.newV(vDefaults());VForm.mount($('#vForm'),cur.v,queueSave);$('#vForm').scrollTop=0}
   if(cur.tipo==='prev'){if(!cur.f)cur.f={fecha:todayISO(),hi:nowHM(),hf:'',n1:lsGet('dil_n1'),n2:lsGet('dil_n2')};fillFields()}
+  if(cur.tipo!=='prev')$('#sireBadge').textContent='';
   $('#title').value=cur.title||'';$('#sheet').innerHTML=cur.html||'<p><br></p>';
   fsize=cur.fs||16;applySize();show('sEdit');
   try{localStorage.setItem(KEYLAST,id)}catch(e){}
@@ -252,6 +255,7 @@ function openDoc(id){
 }
 function vDefaults(){return {fecha:todayISO(),ha:nowHM(),nip:lsGet('dil_v_nip')||lsGet('dil_n1'),ind:lsGet('dil_v_ind')}}
 function isEmptyDoc(d){return d.tipo==='vial'?PLV52.isEmpty(d.v):(!d.title&&!plain(d.html))}
+const sinNada=d=>isEmptyDoc(d)&&!(d.f&&d.f.sire);
 function newDoc(tipo){
   const d={id:uid(),tipo:tipo||'prev',title:'',html:'<p><br></p>',fs:16,upd:Date.now()};
   if(d.tipo==='vial')d.v=PLV52.newV(vDefaults());
@@ -266,7 +270,7 @@ function saveNow(){
 function queueSave(){$('#status').textContent='Guardando…';clearTimeout(saveT);saveT=setTimeout(saveNow,500)}
 function closeDoc(){
   if(cur){clearTimeout(saveT);saveNow();
-    if(isEmptyDoc(cur)){docs=docs.filter(d=>d.id!==cur.id);persist()} // no guarda vacías
+    if(sinNada(cur)){docs=docs.filter(d=>d.id!==cur.id);persist()} // no guarda vacías
   }
   cur=null;try{localStorage.removeItem(KEYLAST)}catch(e){}
   renderList();show('sList');
@@ -327,7 +331,7 @@ function fit(){
 }
 if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',()=>window.scrollTo(0,0));fit()}
 $('#btnBack').onclick=closeDoc;
-['#fF','#fHi','#fHf','#fN1','#fN2'].forEach(x=>{$(x).addEventListener('input',queueSave);$(x).addEventListener('change',queueSave)});
+['#fF','#fHi','#fHf','#fN1','#fN2','#fSire'].forEach(x=>{$(x).addEventListener('input',queueSave);$(x).addEventListener('change',queueSave)});
 $('#bHi').onclick=()=>{$('#fHi').value=nowHM();queueSave()};
 $('#bHf').onclick=()=>{$('#fHf').value=nowHM();queueSave()};
 $('#btnDatos').onclick=()=>document.body.classList.toggle('dh');
@@ -356,7 +360,7 @@ function prevBlob(){
   saveNow();
   if(cur.tipo==='vial')return PLV52.build(cur.v,tpl.vial.img).output('blob');
   if(!cur.f.hf){cur.f.hf=nowHM();$('#fHf').value=cur.f.hf;saveNow()}
-  const f=cur.f,doc=buildPrevPDF({fecha:f.fecha,hi:f.hi,hf:f.hf,n1:f.n1,n2:f.n2,html:$('#sheet').innerHTML},tpl.prev.img);
+  const f=cur.f,doc=buildPrevPDF({sire:f.sire,fecha:f.fecha,hi:f.hi,hf:f.hf,n1:f.n1,n2:f.n2,html:$('#sheet').innerHTML},tpl.prev.img);
   return doc.output('blob');
 }
 async function currentFile(){
@@ -490,7 +494,15 @@ load();renderList();(async()=>{try{
 }catch(e){}})();
 try{
   const qs=new URLSearchParams(location.search),nw=qs.get('nueva');
-  if(nw==='vial'||nw==='prev'){
+  const sire=(new URLSearchParams(location.hash.slice(1)).get('sire')||'').trim().slice(0,30);
+  if(sire){ /* viene de un parte: abre la diligencia de ese SIRE o crea una con él */
+    history.replaceState(null,'',location.pathname);
+    const ya=docs.find(d=>d.tipo!=='vial'&&d.f&&d.f.sire===sire);
+    if(ya)openDoc(ya.id);
+    else{const vac=docs.find(d=>d.tipo!=='vial'&&isEmptyDoc(d)&&!(d.f&&d.f.sire));
+      if(vac){if(vac.f)Object.assign(vac.f,{fecha:todayISO(),hi:nowHM(),hf:''});openDoc(vac.id)}else newDoc('prev');
+      $('#fSire').value=sire;saveNow()}
+  }else if(nw==='vial'||nw==='prev'){
     history.replaceState(null,'',location.pathname); // para que al recargar no cree otra
     // reutiliza un borrador vacío del mismo tipo si lo hay
     const vac=docs.find(d=>d.tipo===nw&&isEmptyDoc(d));
