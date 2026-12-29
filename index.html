@@ -69,7 +69,9 @@ input[type=date],input[type=time],input[type=text]{font:inherit;color:#f2f2f2;ba
 #edBar button{flex:1;padding:14px 0;font-size:16px}#edBar .pri{flex:1.4}#edBar #btnMicX{flex:none;width:60px;height:60px;border-radius:50%;padding:0;font-size:26px;background:#ff8a00;border-color:#ff8a00;color:#000;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #status{font-size:12px;color:#888;text-align:center;padding:2px 0;flex:none}
 /* formulario PLV-52 */
-#vForm{display:none}
+#vForm,#iForm{display:none}
+#sEdit.int #iForm{display:block;flex:1;min-height:0;overflow:auto;padding:8px 10px 14px;-webkit-overflow-scrolling:touch}
+#sEdit.int #datos,#sEdit.int #bodyLbl,#sEdit.int #sheetWrap,#sEdit.int #titleRow,#sEdit.int #btnFecha,#sEdit.int #btnDatos,#sEdit.int #btnAa,#sEdit.int #tools{display:none!important}
 #sEdit.vial #vForm{display:block;flex:1;min-height:0;overflow:auto;padding:8px 10px 14px;-webkit-overflow-scrolling:touch}
 #sEdit.vial #sheetWrap,#sEdit.vial #titleRow,#sEdit.vial #btnFecha,#sEdit.vial #btnAa,#sEdit.vial #tools{display:none!important}
 details.vs{background:#111;border:1px solid #2a2a2a;border-radius:12px;margin-bottom:8px}
@@ -141,6 +143,7 @@ details.vs[open]>summary::after{content:'▴'}
     </div>
     <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 12px 0;color:#ff8a00;font-size:13px;font-weight:700;flex:none"><span id="tipoBadge"></span><span id="sireBadge" style="white-space:nowrap"></span></div>
     <div id="vForm"></div>
+    <div id="iForm"></div>
     <div id="datos">
       <label style="grid-column:1/3">Número SIRE<input type="text" inputmode="numeric" id="fSire" maxlength="30" autocomplete="off"></label>
       <label>Fecha<input type="date" id="fF"></label>
@@ -170,6 +173,7 @@ details.vs[open]>summary::after{content:'▴'}
   <h2>Nueva diligencia</h2>
   <button class="pri" id="nvPrev" style="min-height:56px">📝 Diligencia de prevención</button>
   <button class="pri" id="nvVial" style="min-height:56px">🚗 Diligencia de prevención por siniestro vial</button>
+  <button class="pri" id="nvInt" style="min-height:56px">📋 Parte de Intervención</button>
   <button id="nvCancel">Cancelar</button>
 </div></div>
 <div id="mPdfV" class="mod"><div class="bx" style="max-width:none;height:94%;padding:8px">
@@ -180,7 +184,7 @@ details.vs[open]>summary::after{content:'▴'}
 <div id="mTpl" class="mod"><div class="bx">
   <h2>Plantillas de página</h2>
   <p id="tplHelp"></p>
-  <div style="display:flex;gap:6px"><button id="tpP" style="flex:1">Prevención</button><button id="tpV" style="flex:1">Siniestro vial</button></div>
+  <div style="display:flex;gap:6px"><button id="tpP" style="flex:1">Prevención</button><button id="tpV" style="flex:1">Siniestro vial</button><button id="tpI" style="flex:1">Intervención</button></div>
   <div id="tplInfo" style="color:#ff8a00;font-size:13px"></div>
   <input type="file" id="tplFile" accept="image/*" style="display:none">
   <button class="pri" id="tplLoad">Cargar imagen de plantilla</button>
@@ -200,6 +204,7 @@ details.vs[open]>summary::after{content:'▴'}
 <script src="lib/plv52data.js"></script>
 <script src="lib/plv52.js"></script>
 <script src="lib/vform.js"></script>
+<script src="lib/pint.js"></script>
 <script>
 const VERSION='1.3.0';
 const KEY='dil_docs',KEYLAST='dil_last';
@@ -223,10 +228,10 @@ function renderList(){
   if(!arr.length){L.innerHTML='<div class="empty">No hay diligencias guardadas.<br>Pulsa “Nueva diligencia” para empezar.</div>';return}
   arr.forEach(d=>{
     const e=document.createElement('div');e.className='it';
-    const txt=d.tipo==='vial'?'':plain(d.html);
+    const txt=d.tipo!=='prev'&&d.tipo?'':plain(d.html);
     e.innerHTML='<div class="tx"><div class="t"></div><div class="s"></div></div><button class="sm">Abrir</button>';
     e.querySelector('.t').textContent=d.title||txt.split('\n')[0].slice(0,60)||'(sin título)';
-    e.querySelector('.s').textContent=(d.tipo==='vial'?'Siniestro vial · ':'Prevención · ')+fmt(d.upd);
+    e.querySelector('.s').textContent=(d.tipo==='vial'?'Siniestro vial · ':d.tipo==='int'?'Intervención · ':'Prevención · ')+fmt(d.upd);
     e.onclick=()=>openDoc(d.id);
     L.appendChild(e);
   });
@@ -240,30 +245,33 @@ const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMo
 const nowHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 function fillFields(){const f=cur.f;$('#fF').value=f.fecha||'';$('#fHi').value=f.hi||'';$('#fHf').value=f.hf||'';$('#fN1').value=f.n1||'';$('#fN2').value=f.n2||'';$('#fSire').value=f.sire||'';pintaSire()}
-function pintaSire(){const n=cur&&cur.tipo==='prev'?$('#fSire').value.trim():'';$('#sireBadge').textContent=n?'SIRE: '+n:''}
+function pintaSire(){const n=!cur?'':cur.tipo==='prev'?$('#fSire').value.trim():cur.tipo==='int'?cur.pi.sire.trim():'';$('#sireBadge').textContent=n?'SIRE: '+n:''}
 function readFields(){if(!cur||!cur.f)return;const f=cur.f;f.fecha=$('#fF').value;f.hi=$('#fHi').value;f.hf=$('#fHf').value;f.n1=$('#fN1').value.trim();f.n2=$('#fN2').value.trim();f.sire=$('#fSire').value.trim();pintaSire();try{localStorage.setItem('dil_n1',f.n1);localStorage.setItem('dil_n2',f.n2)}catch(e){}}
 function openDoc(id){
   cur=docs.find(d=>d.id===id);if(!cur)return;if(!cur.tipo)cur.tipo='prev';$('#tipoBadge').textContent=TIPOS[cur.tipo];
-  $('#sEdit').classList.toggle('prev',cur.tipo==='prev');$('#sEdit').classList.toggle('vial',cur.tipo==='vial');document.body.classList.remove('dh');
+  $('#sEdit').classList.toggle('prev',cur.tipo==='prev');$('#sEdit').classList.toggle('vial',cur.tipo==='vial');$('#sEdit').classList.toggle('int',cur.tipo==='int');
+  if(cur.tipo==='int'){PINT.montar($('#iForm'),cur.pi,()=>{pintaSire();queueSave()});$('#iForm').scrollTop=0}document.body.classList.remove('dh');
   if(cur.tipo==='vial'){if(!cur.v)cur.v=PLV52.newV(vDefaults());VForm.mount($('#vForm'),cur.v,queueSave);$('#vForm').scrollTop=0}
   if(cur.tipo==='prev'){if(!cur.f)cur.f={fecha:todayISO(),hi:nowHM(),hf:'',n1:lsGet('dil_n1'),n2:lsGet('dil_n2')};fillFields()}
-  if(cur.tipo!=='prev')$('#sireBadge').textContent='';
+  pintaSire();
   $('#title').value=cur.title||'';$('#sheet').innerHTML=cur.html||'<p><br></p>';
   fsize=cur.fs||16;applySize();show('sEdit');
   try{localStorage.setItem(KEYLAST,id)}catch(e){}
   $('#status').textContent='Guardado en este móvil';
 }
 function vDefaults(){return {fecha:todayISO(),ha:nowHM(),nip:lsGet('dil_v_nip')||lsGet('dil_n1'),ind:lsGet('dil_v_ind')}}
-function isEmptyDoc(d){return d.tipo==='vial'?PLV52.isEmpty(d.v):(!d.title&&!plain(d.html))}
+function isEmptyDoc(d){if(d.tipo==='int')return PINT.vacio(d.pi);return d.tipo==='vial'?PLV52.isEmpty(d.v):(!d.title&&!plain(d.html))}
 const sinNada=d=>isEmptyDoc(d)&&!(d.f&&d.f.sire);
 function newDoc(tipo){
   const d={id:uid(),tipo:tipo||'prev',title:'',html:'<p><br></p>',fs:16,upd:Date.now()};
   if(d.tipo==='vial')d.v=PLV52.newV(vDefaults());
+  if(d.tipo==='int')d.pi=PINT.nueva();
   docs.push(d);persist();openDoc(d.id);
 }
 function saveNow(){
   if(!cur)return;
   if(cur.tipo==='vial'){const v=cur.v;cur.title=(v.lugar||(v.u.find(u=>u.mat)||{}).mat||'').trim();cur.upd=Date.now()}
+  else if(cur.tipo==='int'){cur.title=(cur.pi.motivo||cur.pi.lugar||'').trim();cur.upd=Date.now()}
   else{readFields();cur.title=$('#title').value.trim();cur.html=$('#sheet').innerHTML;cur.fs=fsize;cur.upd=Date.now()}
   if(persist())$('#status').textContent='Guardado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · solo en este móvil';
 }
@@ -308,6 +316,7 @@ $('#btnFecha').onclick=()=>{
 $('#btnNew').onclick=()=>$('#mNew').classList.add('on');
 $('#nvCancel').onclick=()=>$('#mNew').classList.remove('on');
 $('#nvPrev').onclick=()=>{$('#mNew').classList.remove('on');newDoc('prev')};
+$('#nvInt').onclick=()=>{$('#mNew').classList.remove('on');newDoc('int')};
 $('#nvVial').onclick=()=>{$('#mNew').classList.remove('on');newDoc('vial')};
 $('#btnAa').onclick=()=>$('#tools').classList.toggle('on');
 let alI=3;const ALS=['justifyLeft','justifyCenter','justifyRight','justifyFull'],ALT=['⯇','≡','⯈','☰'];
@@ -354,10 +363,12 @@ function fileName(){
 function makeFile(){return new File(['\ufeff'+wordHTML()],fileName(),{type:'application/msword'})}
 let pdfUrl=null;
 function pdfName(){
+  if(cur.tipo==='int')return 'Parte de intervencion '+(cur.pi.fecha||todayISO())+' '+(cur.pi.hora||'').replace(':','')+'.pdf';
   if(cur.tipo==='vial'){const v=cur.v;return 'Diligencia siniestro vial '+(v.fecha||todayISO())+' '+((v.ha||'').replace(':','')||'')+'.pdf'}
   const f=cur.f||{};return 'Diligencia prevencion '+(f.fecha||todayISO())+' '+((f.hi||'').replace(':','')||'')+'.pdf'}
 function prevBlob(){
   saveNow();
+  if(cur.tipo==='int')return PINT.pdf(cur.pi,tpl.int.img).output('blob');
   if(cur.tipo==='vial')return PLV52.build(cur.v,tpl.vial.img).output('blob');
   if(!cur.f.hf){cur.f.hf=nowHM();$('#fHf').value=cur.f.hf;saveNow()}
   const f=cur.f,doc=buildPrevPDF({sire:f.sire,fecha:f.fecha,hi:f.hi,hf:f.hf,n1:f.n1,n2:f.n2,html:$('#sheet').innerHTML},tpl.prev.img);
@@ -367,11 +378,11 @@ async function currentFile(){
   return new File([prevBlob()],pdfName(),{type:'application/pdf'});
 }
 function showPdfV(){
-  saveNow();if(isEmptyDoc(cur)){alert(cur.tipo==='vial'?'Rellena primero algún dato de la diligencia.':'Escribe primero el texto de la diligencia.');return}
+  saveNow();if(isEmptyDoc(cur)){alert(cur.tipo!=='prev'?'Rellena primero algún dato de la diligencia.':'Escribe primero el texto de la diligencia.');return}
   try{
     const b=prevBlob();if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(b);
     $('#pvF').src=pdfUrl+'#toolbar=0&navpanes=0';$('#pvOpen').href=pdfUrl;
-    $('#pvMsg').textContent=tpl[cur.tipo].img?'Vista previa del PDF. En “Abrir” lo ves a pantalla completa.':'⚠ Falta cargar el logo de la cabecera: ⚙ Plantilla → '+(cur.tipo==='vial'?'Siniestro vial.':'Prevención.');
+    $('#pvMsg').textContent=tpl[cur.tipo].img?'Vista previa del PDF. En “Abrir” lo ves a pantalla completa.':'⚠ Falta cargar el logo de la cabecera: ⚙ Plantilla → '+(cur.tipo==='vial'?'Siniestro vial.':cur.tipo==='int'?'Intervención.':'Prevención.');
     $('#mPdfV').classList.add('on');
   }catch(e){alert('No se pudo crear el PDF: '+e.message)}
 }
@@ -427,12 +438,12 @@ $('#btnPrint').onclick=()=>{
 };
 
 /* ---------- plantillas por tipo (solo en este dispositivo) ---------- */
-const TIPOS={prev:'Diligencia de prevención',vial:'Diligencia de prevención por siniestro vial'};
+const TIPOS={prev:'Diligencia de prevención',vial:'Diligencia de prevención por siniestro vial',int:'Parte de Intervención'};
 const TKB='dil_tpl_m';
-const tpl={prev:{img:null,m:{t:25,b:25,l:25,r:25}},vial:{img:null,m:{t:25,b:25,l:25,r:25}}};
+const tpl={prev:{img:null,m:{t:25,b:25,l:25,r:25}},vial:{img:null,m:{t:25,b:25,l:25,r:25}},int:{img:null,m:{t:25,b:25,l:25,r:25}}};
 try{
   const old=localStorage.getItem(TKB);
-  ['prev','vial'].forEach(k=>{const v=localStorage.getItem(TKB+'_'+k)||(k==='prev'?old:null);if(v)Object.assign(tpl[k].m,JSON.parse(v))});
+  ['prev','vial','int'].forEach(k=>{const v=localStorage.getItem(TKB+'_'+k)||(k==='prev'?old:null);if(v)Object.assign(tpl[k].m,JSON.parse(v))});
 }catch(e){}
 const idb={
   open(){return new Promise((res,rej)=>{const r=indexedDB.open('dil',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
@@ -446,15 +457,15 @@ const curTipo=()=>cur&&cur.tipo?cur.tipo:'prev';
 function tplInfo(){
   const pv=tpTipo==='prev';
   $('#tplMarg').style.display='none';
-  $('#tplHelp').textContent='Carga el logo de la cabecera'+(pv?'':' (el de la PLV)')+' (PNG o JPG). El resto de la plantilla ya está dentro de la app. Se guarda solo en este móvil; no se sube a ningún sitio.';
+  $('#tplHelp').textContent='Carga el logo de la cabecera'+(pv?'':tpTipo==='int'?' (solo el escudo)':' (el de la PLV)')+' (PNG o JPG). El resto de la plantilla ya está dentro de la app. Se guarda solo en este móvil; no se sube a ningún sitio.';
   $('#tplLoad').textContent='Cargar logo de la cabecera';
   $('#tplInfo').textContent=TIPOS[tpTipo]+': '+(tpl[tpTipo].img?'✓ logo cargado en este móvil':'sin logo cargado');
-  $('#tpP').classList.toggle('pri',tpTipo==='prev');$('#tpV').classList.toggle('pri',tpTipo==='vial');
+  $('#tpP').classList.toggle('pri',tpTipo==='prev');$('#tpV').classList.toggle('pri',tpTipo==='vial');$('#tpI').classList.toggle('pri',tpTipo==='int');
 }
 function readM(){const m=tpl[tpTipo].m;['T','B','L','R'].forEach(k=>{const v=parseFloat($('#m'+k).value.replace(',','.'));if(!isNaN(v))m[k.toLowerCase()]=Math.max(0,Math.min(80,v))});try{localStorage.setItem(TKB+'_'+tpTipo,JSON.stringify(m))}catch(e){}}
 function fillM(){const m=tpl[tpTipo].m;['T','B','L','R'].forEach(k=>$('#m'+k).value=m[k.toLowerCase()])}
 function pickTipo(t){readM();tpTipo=t;fillM();tplInfo()}
-$('#tpP').onclick=()=>pickTipo('prev');$('#tpV').onclick=()=>pickTipo('vial');
+$('#tpP').onclick=()=>pickTipo('prev');$('#tpV').onclick=()=>pickTipo('vial');$('#tpI').onclick=()=>pickTipo('int');
 $('#btnTpl').onclick=()=>{tpTipo='prev';fillM();tplInfo();$('#mTpl').classList.add('on')};
 $('#tplOk').onclick=()=>{readM();$('#mTpl').classList.remove('on')};
 $('#tplLoad').onclick=()=>$('#tplFile').click();
@@ -470,6 +481,29 @@ $('#btnPrev').onclick=()=>{
   showPdfV();
 };
 $('#pvClose').onclick=()=>$('#mPrev').classList.remove('on');
+
+/* ---------- datos que llegan de Parte-de-servicio (sin pasar por la dirección ni por ningún servidor) ---------- */
+function abreParte(t){
+  const clave=t.id||'';
+  const ya=clave&&docs.find(d=>d.tipo==='int'&&d.clave===clave);
+  if(ya){
+    if(JSON.stringify(ya.origen)!==JSON.stringify(t)&&confirm('Ya tienes este Parte de Intervención. ¿Actualizarlo con los datos de la actuación? Se conservan el motivo y la comisaría; el resto se sustituye.')){
+      ya.pi=Object.assign(PINT.desdeParte(t),{motivo:ya.pi.motivo,comisaria:ya.pi.comisaria});ya.origen=t;persist()}
+    openDoc(ya.id);return;
+  }
+  newDoc('int');Object.assign(cur,{clave,origen:t,pi:PINT.desdeParte(t)});openDoc(cur.id);saveNow();
+}
+function recibeParte(){
+  let hecho=false;
+  const usa=m=>{if(hecho||!m||!m.datos||Date.now()-m.t>300000)return;hecho=true;try{localStorage.removeItem('pint_traspaso')}catch(e){}abreParte(m.datos)};
+  try{usa(JSON.parse(localStorage.getItem('pint_traspaso')||'null'))}catch(e){}
+  if(hecho)return;
+  if(window.opener){
+    addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.tipo==='pint-datos')usa(e.data)});
+    window.opener.postMessage({tipo:'pint-pide'},location.origin);
+  }
+  setTimeout(()=>{if(!hecho)alert('No han llegado los datos de la actuación. Vuelve a Parte-de-servicio y pulsa otra vez el botón.')},2500);
+}
 
 /* ---------- arranque + actualizaciones ---------- */
 function setupSW(){
@@ -490,18 +524,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur){clear
 window.addEventListener('pagehide',()=>{if(cur){clearTimeout(saveT);saveNow()}});
 load();renderList();(async()=>{try{
   const old=await idb.get('tpl');if(old&&!(await idb.get('tpl_prev'))){await idb.set('tpl_prev',old);await idb.del('tpl')}
-  for(const k of ['prev','vial'])tpl[k].img=await idb.get(tk(k));
+  for(const k of ['prev','vial','int'])tpl[k].img=await idb.get(tk(k));
 }catch(e){}})();
 try{
   const qs=new URLSearchParams(location.search),nw=qs.get('nueva');
   const sire=(new URLSearchParams(location.hash.slice(1)).get('sire')||'').trim().slice(0,30);
   if(sire){ /* viene de un parte: abre la diligencia de ese SIRE o crea una con él */
     history.replaceState(null,'',location.pathname);
-    const ya=docs.find(d=>d.tipo!=='vial'&&d.f&&d.f.sire===sire);
+    const ya=docs.find(d=>d.tipo!=='vial'&&d.tipo!=='int'&&d.f&&d.f.sire===sire);
     if(ya)openDoc(ya.id);
-    else{const vac=docs.find(d=>d.tipo!=='vial'&&isEmptyDoc(d)&&!(d.f&&d.f.sire));
+    else{const vac=docs.find(d=>d.tipo!=='vial'&&d.tipo!=='int'&&isEmptyDoc(d)&&!(d.f&&d.f.sire));
       if(vac){if(vac.f)Object.assign(vac.f,{fecha:todayISO(),hi:nowHM(),hf:''});openDoc(vac.id)}else newDoc('prev');
       $('#fSire').value=sire;saveNow()}
+  }else if(location.hash==='#int'){ /* Parte de Intervención desde Parte-de-servicio */
+    history.replaceState(null,'',location.pathname);
+    recibeParte();
   }else if(nw==='vial'||nw==='prev'){
     history.replaceState(null,'',location.pathname); // para que al recargar no cree otra
     // reutiliza un borrador vacío del mismo tipo si lo hay
