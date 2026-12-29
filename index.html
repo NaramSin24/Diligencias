@@ -259,11 +259,24 @@ function openDoc(id){
   try{localStorage.setItem(KEYLAST,id)}catch(e){}
   $('#status').textContent='Guardado en este móvil';
 }
+/* párrafo que viene ya escrito en la diligencia de prevención (texto normal, todo editable) */
+function parrafoPrev(t){
+  t=t||{};
+  const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const f=/^(\d{4})-(\d\d)-(\d\d)$/.exec(t.fecha||'');
+  const fecha=f?+f[3]+' de '+M[f[2]-1]+' de '+f[1]:'— de ———— de ——';
+  const calle=(t.calle||'').trim(),portal=(t.portal||'').trim();
+  const lugar=calle?calle+(portal?', '+(/^\d/.test(portal)?'nº ':'')+portal:''):'———————';
+  return '<p>'+esc('Siendo las '+(t.hora||'—:—')+' horas del día '+fecha+', son comisionados por la Sala CISE para que se dirijan a '+lugar+', donde al parecer')+'</p>';
+}
 function vDefaults(){return {fecha:todayISO(),ha:nowHM(),nip:lsGet('dil_v_nip')||lsGet('dil_n1'),ind:lsGet('dil_v_ind')}}
-function isEmptyDoc(d){if(d.tipo==='int')return PINT.vacio(d.pi);return d.tipo==='vial'?PLV52.isEmpty(d.v):(!d.title&&!plain(d.html))}
+function isEmptyDoc(d){if(d.tipo==='int')return PINT.vacio(d.pi);return d.tipo==='vial'?PLV52.isEmpty(d.v):(!d.title&&sinTocar(d))}
+const sinTocar=d=>!plain(d.html).trim()||plain(d.html)===d.base; // vacía o con el párrafo tal cual venía
 const sinNada=d=>isEmptyDoc(d)&&!(d.f&&d.f.sire);
 function newDoc(tipo){
   const d={id:uid(),tipo:tipo||'prev',title:'',html:'<p><br></p>',fs:16,upd:Date.now()};
+  if(d.tipo==='prev'){d.html=parrafoPrev();d.base=plain(d.html)}
   if(d.tipo==='vial')d.v=PLV52.newV(vDefaults());
   if(d.tipo==='int')d.pi=PINT.nueva();
   docs.push(d);persist();openDoc(d.id);
@@ -505,6 +518,30 @@ function recibeParte(){
   setTimeout(()=>{if(!hecho)alert('No han llegado los datos de la actuación. Vuelve a Parte-de-servicio y pulsa otra vez el botón.')},2500);
 }
 
+/* diligencia de prevención abierta desde un parte: se localiza por SIRE o por actuación, y si no, se crea */
+function abrePrev(sire,t){
+  const clave=(t&&t.id)||'';
+  const prev=d=>d.tipo!=='vial'&&d.tipo!=='int';
+  let d=(sire&&docs.find(x=>prev(x)&&x.f&&x.f.sire===sire))||(clave&&docs.find(x=>prev(x)&&x.clave===clave&&!(sire&&x.f&&x.f.sire)));
+  if(!d){d=docs.find(x=>prev(x)&&isEmptyDoc(x)&&!(x.f&&x.f.sire));if(d&&d.f)Object.assign(d.f,{fecha:todayISO(),hi:nowHM(),hf:''})}
+  if(d&&t&&sinTocar(d)){d.html=parrafoPrev(t);d.base=plain(d.html)} // nunca pisa texto ya escrito
+  if(d)openDoc(d.id);else{newDoc('prev');if(t){cur.html=parrafoPrev(t);cur.base=plain(cur.html);openDoc(cur.id)}}
+  if(clave)cur.clave=clave;
+  if(sire)$('#fSire').value=sire;
+  saveNow();
+}
+function recibePrev(sire){
+  let hecho=false;
+  const usa=m=>{if(hecho||!m||!m.datos||Date.now()-m.t>300000||(m.datos.sire||'')!==sire)return;hecho=true;try{localStorage.removeItem('dil_traspaso')}catch(e){}abrePrev(sire,m.datos)};
+  try{usa(JSON.parse(localStorage.getItem('dil_traspaso')||'null'))}catch(e){}
+  if(hecho)return;
+  const sinDatos=()=>{if(hecho)return;hecho=true;if(sire)abrePrev(sire);else alert('No han llegado los datos de la actuación. Vuelve a Parte-de-servicio y pulsa otra vez el botón.')};
+  if(!window.opener)return sinDatos();
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.tipo==='dil-datos')usa(e.data)});
+  window.opener.postMessage({tipo:'dil-pide'},location.origin);
+  setTimeout(sinDatos,1500);
+}
+
 /* ---------- arranque + actualizaciones ---------- */
 function setupSW(){
   if(!('serviceWorker' in navigator)||location.protocol==='file:')return;
@@ -529,13 +566,9 @@ load();renderList();(async()=>{try{
 try{
   const qs=new URLSearchParams(location.search),nw=qs.get('nueva');
   const sire=(new URLSearchParams(location.hash.slice(1)).get('sire')||'').trim().slice(0,30);
-  if(sire){ /* viene de un parte: abre la diligencia de ese SIRE o crea una con él */
+  if(sire||location.hash==='#prev'){ /* viene de un parte */
     history.replaceState(null,'',location.pathname);
-    const ya=docs.find(d=>d.tipo!=='vial'&&d.tipo!=='int'&&d.f&&d.f.sire===sire);
-    if(ya)openDoc(ya.id);
-    else{const vac=docs.find(d=>d.tipo!=='vial'&&d.tipo!=='int'&&isEmptyDoc(d)&&!(d.f&&d.f.sire));
-      if(vac){if(vac.f)Object.assign(vac.f,{fecha:todayISO(),hi:nowHM(),hf:''});openDoc(vac.id)}else newDoc('prev');
-      $('#fSire').value=sire;saveNow()}
+    recibePrev(sire);
   }else if(location.hash==='#int'){ /* Parte de Intervención desde Parte-de-servicio */
     history.replaceState(null,'',location.pathname);
     recibeParte();
